@@ -259,6 +259,17 @@ header.top #streak{margin-left:auto;background:rgba(0,0,0,.22);border-radius:10p
 .goal i{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.goal u{display:block;height:100%;background:var(--gold)}
 .goal.done{border-color:#178a3e}.goal.done u{background:#178a3e}.goal.done b::after{content:" · concluída";color:#178a3e}
 kbd{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:0 5px;font-family:inherit;font-weight:800;color:var(--ink)}
+/* ---------- tela cheia: botão no início, no canto (PC) e no menu ☰; no celular o jogo usa a largura toda ---------- */
+[data-full]{display:inline-flex;align-items:center;justify-content:center;gap:8px}[data-full][hidden]{display:none}
+#mfull{position:absolute;z-index:3;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));font-weight:800}
+#fbtn{pointer-events:auto;min-height:36px;width:42px;padding:0;font-size:17px;background:rgba(255,255,255,.18);color:#fff;border-radius:11px}
+body.mob #fbtn{display:none}
+#mmenu .mmh{gap:8px}#mmenu .mmh>span{margin-right:auto}
+body.mob.fs #stage{width:100vw;height:100vh;height:100dvh;max-width:calc(100vh*21/9);max-width:calc(100dvh*21/9)}
+body.mob.fs #joyb:not(.on){left:calc(58px + env(safe-area-inset-left))}body.mob.fs #kit0{left:max(10px,env(safe-area-inset-left))}body.mob.fs #kit1{right:max(10px,env(safe-area-inset-right))}body.mob.fs #mmenu{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+#fajuda{position:fixed;inset:0;z-index:10000;background:rgba(18,14,12,.8);display:grid;place-items:center;padding:12px}#fajuda[hidden]{display:none}
+.fbox{background:#2a1d2e;color:#fff;border:2px solid #ffd166;border-radius:18px;padding:16px 20px;width:min(100%,540px);max-height:100%;overflow:auto;font:700 16px/1.35 Nunito,sans-serif;display:grid;gap:8px;justify-items:center}
+.fbox h2{margin:0;font-size:24px}.fbox p{margin:0 0 6px}.fbox ol{margin:0;padding-left:22px}.fbox small{display:block;margin-top:8px;opacity:.85;font-size:14px}.fbox .cta{min-height:46px;padding:6px 34px;font-size:20px}
 /* ---------- tela de início e escolha de personagens ---------- */
 body.inmenu header.top{display:none}
 body.inmenu main{max-width:none;padding:0}

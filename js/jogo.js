@@ -1509,10 +1509,28 @@ $('joy').addEventListener('pointermove',e=>{if(e.pointerId===JOY.id){e.preventDe
 // menu ☰ do celular: o que não cabe na barrinha (aluguel, casa, clima, cidade, emprego, som, metas)
 $('mmenu').append($('hud'),$('cards'),$('goals'),$('help'));if(TOUCH)document.body.classList.add('touch');
 function mmenu(open){$('mmenu').hidden=!open;$('mbtn').setAttribute('aria-expanded',open);if(open){joyReset();UI.keys.clear();hud(true)}}
-// celular: ao tocar em jogar, tenta tela cheia e trava na horizontal (onde o navegador deixar)
-function goFull(){if(!TOUCH||document.fullscreenElement||matchMedia('(display-mode: standalone)').matches)return;
-  const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;if(!rq)return;
-  try{Promise.resolve(rq.call(el,{navigationUI:'hide'})).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})}catch(e){}}
+/* ---------- tela cheia ----------
+   Botões [data-full] (início, canto do PC, menu ☰) e tecla F. No celular também entra sozinha ao tocar em jogar,
+   a não ser que a pessoa tenha saído de propósito. O iPhone não deixa página da web fazer isso: lá o botão ensina
+   a pôr o jogo na Tela de Início, onde ele abre sem as barras do Safari. */
+const FULL={nao:false,app:navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||(TOUCH&&matchMedia('(display-mode: fullscreen)').matches)};
+const fullEl=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
+const fullTem=()=>{const el=document.documentElement;return !!(el.requestFullscreen||el.webkitRequestFullscreen)&&(document.fullscreenEnabled??document.webkitFullscreenEnabled)!==false};
+function fullEntra(avisa){const el=document.documentElement;
+  try{Promise.resolve((el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'})).then(()=>TOUCH&&screen.orientation?.lock?.('landscape')).catch(()=>{if(avisa&&!fullEl())fullAjuda()})}catch(e){if(avisa)fullAjuda()}}
+function fullSai(){try{Promise.resolve((document.exitFullscreen||document.webkitExitFullscreen).call(document)).catch(()=>{})}catch(e){}}
+function fullTroca(){if(fullEl()){FULL.nao=true;fullSai()}else if(fullTem()){FULL.nao=false;fullEntra(true)}else fullAjuda()}
+function fullAjuda(){const ios=/iPhone|iPod/.test(navigator.userAgent);joyReset();
+  $('fajudaX').innerHTML=ios?'<p>O iPhone não deixa um site abrir em tela cheia, mas dá pra abrir o jogo como aplicativo:</p><ol><li>No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta pra cima; pode estar dentro do botão <b>⋯</b>).</li><li>Escolha <b>Adicionar à Tela de Início</b>.</li><li>Abra o jogo pelo ícone novo, <b>Começo do Zero</b>.</li></ol><small>O aplicativo guarda o jogo separado do Safari: um jogo salvo aqui no Safari não aparece lá. Pra entrar na sala de outra pessoa não muda nada.</small>'
+    :'<p>Este navegador não deixou abrir em tela cheia por aqui.</p><p>'+(TOUCH?'Tente abrir o jogo pelo Chrome.':'Aperte <b>F11</b> no teclado, ou abra o jogo pelo Chrome ou Edge.')+'</p>';
+  $('fajuda').hidden=false}
+function fullSync(){const on=!!fullEl(),tx=on?'Sair da tela cheia':'Tela cheia';
+  document.querySelectorAll('[data-full]').forEach(b=>{b.hidden=FULL.app;b.setAttribute('aria-pressed',on);const s=b.querySelector('span');if(s)s.textContent=tx;else{b.title=tx+' (F)';b.setAttribute('aria-label',tx+' (tecla F)')}})}
+['fullscreenchange','webkitfullscreenchange'].forEach(n=>document.addEventListener(n,fullSync));fullSync();
+document.querySelectorAll('[data-full]').forEach(b=>b.addEventListener('click',()=>{b.blur();fullTroca()}));
+$('fajudaB').addEventListener('click',()=>{$('fajuda').hidden=true});
+addEventListener('keydown',e=>{if(e.code!=='KeyF'||e.ctrlKey||e.altKey||e.metaKey||FULL.app||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||''))return;e.stopImmediatePropagation();if(!e.repeat)fullTroca()},true);
+function goFull(){if(TOUCH&&!FULL.nao&&!FULL.app&&!fullEl()&&fullTem())fullEntra(false)}
 document.addEventListener('click',e=>{if(e.target.closest('#play,#resume,#ojoin,#ohost,#go,#cskip,#onew,#ocont'))goFull()},true);
 $('mbtn').addEventListener('click',()=>mmenu($('mmenu').hidden));
 // 📱 finge a tecla do celular (C do Jogador 1; online, quem entrou vira o Jogador 2 sozinho)
