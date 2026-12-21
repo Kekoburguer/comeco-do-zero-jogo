@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2b3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Começo do Zero">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<script src="js/config.js"></script>
+<script src="js/sala.js"></script>
+<title>Começo do Zero 3D</title>
+<meta name="description" content="Começo do Zero 3D é um simulador de vida cooperativo em 3D para dois jogadores no mesmo teclado. Um casal ou dois amigos dividem um apartamento, arrumam emprego, comem, bebem água e pagam o aluguel antes do prazo, andando por um bairro em 3D com casa, mercado, lanchonete, escritório, obra, shopping, a hamburgueria Keko Burguer e a Keko Pizzas, onde se preparam pedidos na cozinha e se entregam ao motoboy. Recebem visitas que reparam nos móveis e na limpeza, pagam contas que sobem todo mês e enfrentam imprevistos com decisão rápida. A porta de casa tranca e só abre por fora com a chave, a casa junta poeira, chove em alguns dias e tem gente na rua pedindo ajuda. Tem metas com recompensa e um presente por voltar a jogar a cada dia. Abre com uma cena de cinema animada com trilha e tem eventos de história com escolhas. Visão de cima em ângulo com tela dividida para os dois jogadores, dia e noite e sombras.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<div id="girar" role="alert"><div><span class="gico" aria-hidden="true">📱</span><b>Gire o celular</b><p>O jogo é na horizontal. Deite o aparelho de lado.</p></div></div>
+<header class="top"><h1>Começo do Zero</h1><span>protótipo 1.3 · 3D · online, jogo salvo e cidade que cresce · 2 jogadores no mesmo teclado</span><span id="streak"></span></header>
+<main>
+<section id="menu">
+ <div id="mstage">
+  <canvas id="m3d" aria-hidden="true"></canvas>
+  <div id="mtag0" class="mtag"></div><div id="mtag1" class="mtag"></div>
+  <div id="title" class="mscr">
+    <div class="logo">
+      <svg class="lhouse" viewBox="0 0 120 100" aria-hidden="true"><path d="M10 52 60 12l50 40" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><rect x="24" y="48" width="72" height="46" rx="6" fill="#fff"/><rect x="50" y="62" width="20" height="32" rx="4" fill="#e8573f"/><circle cx="66" cy="79" r="2.6" fill="#f2b134"/><rect x="30" y="58" width="14" height="14" rx="3" fill="#f2b134"/><rect x="76" y="58" width="14" height="14" rx="3" fill="#f2b134"/></svg>
+      <h1 class="lg"><span class="l1">Começo</span><span class="l2">do Zero</span></h1>
+      <p class="tagl">Um apê, duas pessoas, um aluguel vencendo.</p>
+    </div>
+    <div class="mbtns">
+      <button id="resume" class="cta" hidden>Continuar</button>
+      <button id="play" class="cta">Jogar</button>
+      <button id="online" class="cta alt">Jogar online</button>
+
+    </div>
+    <div class="svinfo" id="svinfo"></div>
+    <div id="vol0"></div>
+
+    <div class="daily" id="daily"></div>
+    <small class="mfoot">2 jogadores · no mesmo teclado ou online · protótipo 1.3</small>
+  </div>
+  <div id="onl" class="mscr" hidden>
+   <div class="stop"><button id="oback" class="pill">← Voltar</button><h2>Jogar online <small style="font-size:14px;opacity:.7">(versão 9)</small></h2></div>
+   <div class="onbox">
+    <p>Cada um na sua casa, abrindo este mesmo site (não precisa de conta). Quem <b>cria a sala</b> é o Jogador 1 e fica com o jogo salvo. No computador: <kbd>WASD</kbd> ou setas e <kbd>E</kbd> ou <kbd>Enter</kbd>. No celular: controle na tela.</p>
+    <div class="ocols">
+     <div class="ocard"><h3>Criar sala</h3><p>Você ganha um código de 4 números pra mandar pro seu parceiro(a).</p><button id="ohost" class="cta">Criar sala</button></div>
+     <div class="ocard"><h3>Entrar numa sala</h3><label>Seu nome <input id="oname" maxlength="12" autocomplete="off"></label><label>Código da sala <input id="ocode" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="1234"></label><button id="ojoin" class="cta">Entrar</button></div>
+    </div>
+    <div id="ostat" class="ostat" role="status"></div>
+    <div id="olob" hidden><div id="olmode" class="olmode"></div><div class="ocols"><div class="ocard olc" id="olc0"></div><div class="ocard olc" id="olc1"></div></div><div id="olst" class="ostat"></div></div>
+    <div id="ohostbtns" class="mbtns" hidden><button id="onew" class="cta" hidden>Escolher personagens e começar</button><button id="ocont" class="cta alt" hidden>Continuar o jogo salvo</button></div>
+   </div>
+  </div>
+  <div id="select" class="mscr" hidden>
+   <div class="stop"><button id="back" class="pill">← Voltar</button><h2>Quem vai começar do zero?</h2></div>
+  <div class="modes">
+    <button class="mode" data-m="casal" aria-pressed="true"><b>Casal</b><span>Namoram há dois anos, cada um ainda mora com os pais. Uma noite de chuva muda tudo.</span></button>
+    <button class="mode" data-m="amigos" aria-pressed="false"><b>Amigos</b><span>Uma promessa da quinta série. Dez anos depois, os dois sem ter para onde ir.</span></button>
+  </div>
+  <div class="setup">
+    <fieldset id="su0"><legend>Jogador 1 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + <kbd>E</kbd></legend>
+      <label>Nome <input id="n0" maxlength="12" autocomplete="off"></label>
+      <label>Formação <select id="f0"></select></label>
+      <span class="fdesc" id="d0"></span>
+      <label class="sx">Aparência <select id="x0"><option value="m">Masculina</option><option value="f">Feminina</option></select></label>
+      <div class="cust" id="cu0"></div>
+    </fieldset>
+    <div class="spacer" aria-hidden="true"></div>
+    <fieldset id="su1"><legend>Jogador 2 · <kbd>Setas</kbd> + <kbd>Enter</kbd></legend>
+      <label>Nome <input id="n1" maxlength="12" autocomplete="off"></label>
+      <label>Formação <select id="f1"></select></label>
+      <span class="fdesc" id="d1"></span>
+      <label class="sx">Aparência <select id="x1"><option value="m">Masculina</option><option value="f">Feminina</option></select></label>
+      <div class="cust" id="cu1"></div>
+    </fieldset>
+  </div>
+  <div class="gorow">
+    <button id="go" class="cta">Começar a história</button>
+    <label class="chk"><input type="checkbox" id="fast"> Eventos de história mais cedo (para testar)</label>
+    <label class="chk"><input type="checkbox" id="cfast"> Cidade cresce rápido (para testar)</label>
+  </div>
+  </div>
+ </div>
+</section>
+
+<section id="cut" hidden>
+  <canvas id="cc" width="960" height="420"></canvas>
+  <p id="ctext"></p>
+  <div class="row"><button id="cnext" class="big">Continuar</button><button id="cskip" class="ghost">Pular abertura</button><button id="cmute" class="ghost">Som: ligado</button></div>
+  <small><kbd>E</kbd> ou <kbd>Enter</kbd> avança · <kbd>Esc</kbd> pula · use fones para a trilha</small>
+</section>
+
+<section id="game" hidden>
+  <div id="hud">
+    <div><small>Quando</small><b id="hClock"></b></div>
+    <div><small>Dinheiro da casa</small><b id="hMoney"></b></div>
+    <div class="rent" id="hRentBox"><small>Aluguel</small><b id="hRent"></b><i><u id="hRentBar"></u></i></div>
+    <div id="hAnimoBox"><small>Ânimo da dupla</small><b id="hAnimo"></b></div>
+    <div class="hx"><small>Geladeira</small><b id="hFridge"></b></div>
+    <div id="hCasaBox"><small>Casa</small><b id="hCasa"></b></div>
+    <div class="hx"><small>Próxima visita</small><b id="hVis"></b></div>
+    <div id="hKeyBox" class="hx"><small>Chave de casa</small><b id="hKey"></b></div>
+    <div id="hClimaBox"><small>Clima</small><b id="hClima"></b></div>
+    <div class="hx"><small>Relação</small><b id="hRel"></b></div>
+    <div id="hCidBox" class="hx"><small>Cidade</small><b id="hCid"></b></div>
+    <div id="hSaveBox"><small>Jogo salvo</small><b id="hSave">ainda não</b></div>
+    <div id="hNetBox" hidden><small>Online</small><b id="hNet"></b></div>
+    <div id="hVidaBox" class="vida"><small>Fase de vida</small><b id="hVida"></b><span id="hVidaT"></span></div>
+    <div class="view"><button id="split" aria-pressed="true">Tela dividida</button><button id="dicasB" aria-pressed="true">Dicas: ligadas</button></div>
+    <details class="snd"><summary>Som</summary><div id="vol1"></div></details>
+    <div class="spd" id="spd"><button data-s="0">Pausa</button><button data-s="1">1x</button><button data-s="2">2x</button><button data-s="4">4x</button></div>
+  </div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="tpad" hidden>
+      <div id="joy" aria-label="Controle de movimento: arraste o polegar"><div id="joyb"><i id="joyk"></i></div></div>
+      <div class="tact"><button data-k="KeyZ" class="tm" aria-label="Segure pra ver o mapa todo">🗺️</button><button data-k="KeyQ" class="tq" aria-label="Cancelar">Sair</button><button data-k="KeyE" class="ta" aria-label="Interagir">Usar</button></div>
+    </div>
+    <div id="nwait" hidden role="status"><b id="nwaitT"></b><button id="nwaitB">Jogar sem esperar</button></div>
+    <div id="hcL" class="hc" hidden></div>
+    <div id="hcR" class="hc" hidden><div class="hcm"><b id="mMoney"></b><span id="mClock"></span></div><div id="hcV"></div><div class="hbt"><button id="mapbtn" aria-label="Segure pra ver o mapa todo (ou segure Z)" title="Segure pra ver o mapa todo (ou segure Z)">🗺️</button><button id="cbtn" aria-label="Celular do jogo: banco, vagas e mensagens">📱</button><button id="mbtn" aria-label="Abrir menu: aluguel, emprego, metas, som e online" aria-expanded="false">☰</button></div></div>
+    <div id="dica" hidden role="status"><span id="dicaT"></span><button id="dicaX" aria-label="Fechar dica">✕</button></div>
+    <div id="resumo" hidden role="status"></div>
+    <div class="lv" id="lv0"></div><div class="lv" id="lv1"></div>
+    <div id="divider"></div>
+    <div class="kit" id="kit0" hidden></div><div class="kit" id="kit1" hidden></div>
+    <div class="tre" id="tre0" hidden><canvas width="480" height="224"></canvas><p></p><button data-i="0" aria-label="Pular o tutorial">Pular</button></div><div class="tre" id="tre1" hidden><canvas width="480" height="224"></canvas><p></p><button data-i="1" aria-label="Pular o tutorial">Pular</button></div>
+    <div id="nogl" hidden><h2>Seu navegador não abriu o 3D</h2><p>Esta versão precisa de WebGL. Tente pelo Chrome ou Edge no computador.</p></div>
+    <div class="panel" id="pan0" hidden></div>
+    <div class="panel" id="pan1" hidden></div>
+    <div id="toasts"></div><div id="toasts1" class="tbox"></div>
+    <div id="pause" hidden><h2>Pausado</h2><p>Aperte <kbd>P</kbd> para continuar</p></div>
+    <div id="ev" hidden><div class="evbox"><canvas id="evc" width="520" height="190"></canvas><h3 id="evt"></h3><p id="evtimer" hidden></p><div id="evx"></div><div class="opts" id="evo"></div><p class="evk" id="evk"></p></div></div>
+    <div id="over" hidden></div>
+    <div id="mmenu" hidden><div class="mmh"><span>Menu</span><button id="mclose">Fechar ✕</button></div></div>
+  </div>
+  <div id="cards"><div class="card" id="card0"></div><div class="card" id="card1"></div></div>
+  <details id="goals" open><summary id="goalSum">Metas</summary><div id="goalList"></div></details>
+  <p class="help" id="help">Jogador 1: <kbd>WASD</kbd> anda, <kbd>E</kbd> interage, <kbd>Q</kbd> fecha ou interrompe. Jogador 2: <kbd>Setas</kbd> anda, <kbd>Enter</kbd> interage, <kbd>Shift</kbd> direito ou <kbd>Backspace</kbd> fecha ou interrompe. <kbd>P</kbd> pausa, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> mudam a velocidade, <kbd>V</kbd> liga e desliga a tela dividida. Na cozinha da Keko Burguer - Hamburgueria e da Keko Pizzas, a tecla de interagir pega, coloca e entrega na hora; enquanto alguém está na cozinha, o relógio anda mais devagar. A porta de casa abre e fecha com a tecla de interagir; por fora, só abre quem pegou a chave no chaveiro ao lado dela. Nos pontos de ônibus, espere e aperte interagir quando ele parar (R$ 5). O jogo salva sozinho (neste navegador, de quem cria a sala); no início aparece <b>Continuar</b>. A cidade cresce com o tempo e quando vocês pagam o aluguel e trabalham bem: aparecem praça, padaria, academia e vagas novas. As lojas têm porta que abre e interior com funcionários; o dono fica lá dentro: fale com ele pra pedir emprego (tem entrevista), pegar a tarefa do dia, pedir aumento ou promoção. À noite as lojas fecham e a porta tranca. <kbd>M</kbd> liga e desliga o som. <kbd>Esc</kbd> ou <kbd>Tab</kbd> abre e fecha este menu. <kbd>C</kbd> (Jogador 1) ou <kbd>.</kbd> (Jogador 2) abre o celular do jogo: banco, vagas, mensagens, conquistas e adoção de pet. Nos primeiros dias aparecem dicas embaixo da tela; dá pra desligar no botão Dicas deste menu. Energia (⚡) cai acordado: durmam na <b>Cama</b> de casa. Fases de vida: Pobre → Classe média (reforma no Quadro de contas) → Rico (Rodoviária, cidade grande) → Luxo (Imobiliária, capital à beira-mar); o canto de cima à direita mostra quanto falta.</p>
+</section>
+</main>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/jogo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
