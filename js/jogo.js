@@ -1062,7 +1062,7 @@ function cidAdd(v){
 /* ---------- salvar o jogo (navegador + conta) ---------- */
 const SV={k:'cdz3d-save',old:'cdz3d-save-old',db:null,uid:null,cloud:null,cloudOld:null,checked:false,busy:false,q:{},lastCloud:0,lastLocal:0,err:'',localErr:false};
 function svRead(k){try{const j=localStorage.getItem(k);return j?JSON.parse(j):null}catch(e){return null}}
-function svPack(){return {v:1,at:Date.now(),dia:Math.floor(S.t/1440)+1,money:S.money,names:S.players.map(p=>p.name),mode:S.mode,city:S.city,fim:S.screen==='over',json:JSON.stringify(S)}}
+function svPack(){return {v:1,at:Date.now(),dia:Math.floor(S.t/1440)+1,money:S.money,names:S.players.map(p=>p.name),mode:S.mode,city:S.city,fim:S.screen==='over',json:JSON.stringify(FORA.p?{...S,speed:FORA.spd}:S)}}
 const newer=(a,b)=>!a?b:!b?a:(b.at>a.at?b:a);
 const svBest=()=>newer(svRead(SV.k),SV.cloud),svOldBest=()=>newer(svRead(SV.old),SV.cloudOld);
 function saveNow(cloudToo){
@@ -1150,11 +1150,14 @@ const NET={room:null,r:null,role:null,code:'',me:0,on:false,myPeer:null,hostPeer
 // identidade deste aparelho (fica no navegador): se o celular cair e entrar de novo, o PC reconhece e devolve o mesmo personagem
 const GID=(()=>{try{let g=localStorage.getItem('cdz3d-gid');if(!g){g=Math.random().toString(36).slice(2,10);localStorage.setItem('cdz3d-gid',g)}return g}catch(e){return NET.sess}})();
 const WAITMS=5*60000,mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+/* sair da tela (trocar de aba, minimizar, ir pra outro app) não pausa: só depois de 1 minuto fora, e volta sozinho quando a pessoa volta.
+   FORA.eu = quando ESTA tela foi escondida; NET.wait = o outro jogador está fora (desde) e, passado o minuto, até quando o lugar fica guardado (until) */
+const FORAMS=60000,FORA={eu:0,p:false,spd:0,w:null,iv:null,bat:0,hud:0};
 const PAIR={KeyW:'ArrowUp',KeyS:'ArrowDown',KeyA:'ArrowLeft',KeyD:'ArrowRight',KeyE:'Enter',KeyQ:'ShiftRight',NumpadEnter:'Enter',Backspace:'ShiftRight',KeyC:'Period'};
 const PAIRR={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD',Enter:'KeyE',NumpadEnter:'KeyE',ShiftRight:'KeyQ',Backspace:'KeyQ',Period:'KeyC',NumpadDecimal:'KeyC'};
-function netMap(c){if(NET.role==='guest')return PAIR[c]||c;if(NET.role==='host'&&NET.on)return PAIRR[c]||c;return c}
+function netMap(c){if(NET.role==='guest')return PAIR[c]||c;if(NET.role==='host'&&remoto())return PAIRR[c]||c;return c}
 // quem esta tela controla: online, só o próprio personagem (mesmo se a internet piscar); no mesmo PC, os dois
-const remoto=()=>NET.role==='guest'||(NET.role==='host'&&NET.on);
+const remoto=()=>NET.role==='guest'||(NET.role==='host'&&(NET.on||!!NET.wait));
 const meu=i=>!remoto()||i===NET.me;
 const isHeld=x=>UI.keys.has(x)||(NET.role==='host'&&NET.on&&NET.gheld.has(x));
 const P2CODES=new Set(Object.values(KEYS[1]).flat());
@@ -1202,7 +1205,7 @@ function netLink(room,db,role){
         else if(t==='ps'){L.pend.ps=d;mark()}else if(t==='wt'){if(!L.pend.wt||Date.now()-L.pend.wt>3000){L.pend.wt=Date.now();mark()}}}
       return Promise.resolve()},
     leave:()=>{L.offs.forEach(f=>{try{f()}catch(e){}});L.fns=[];if(myDoc)myDoc.delete().catch(()=>{});
-      if(room)room.presence({r:null,c:null,g:null,nm:null,s:null,h:null,a:null,v:null,lb:null,md:null}).catch(()=>{})}};
+      if(room)room.presence({r:null,c:null,g:null,nm:null,s:null,h:null,a:null,v:null,lb:null,md:null,f:null}).catch(()=>{})}};
 }
 /* teste de conexão: diz na tela (e grava em diag/) se este aparelho está logado, se grava na conta e se vê a sala ao vivo */
 async function netProbe(){const out=[];let uid=null,R=NET.room;
@@ -1217,8 +1220,8 @@ async function netProbe(){const out=[];let uid=null,R=NET.room;
 function netDiag(){const r=NET.room;if(!r)return '';let n=0,ok=false;try{n=r.peers().length;ok=r.connected()}catch(e){}
   return `<small style="display:block;opacity:.75;font-weight:700;font-size:13px;margin-top:6px">${ok?'Conectado ao servidor':'Ligando ao servidor (se ele estava dormindo, leva até 1 minuto)…'} · ${n} aparelho(s) nesta sala${NET.probe?'<br>'+NET.probe:''}</small>`}
 function netReset(){NET.offs.forEach(f=>{try{f()}catch(e){}});NET.offs=[];try{NET.r&&NET.r.leave()}catch(e){}
-  if(NET.wait&&S.screen==='game')S.speed=NET.wait.spd||1;clearTimeout(NET.busyT);NET.busyT=null;
-  Object.assign(NET,{r:null,role:null,on:false,me:0,hostPeer:null,guestPeer:null,guestName:'',gheld:new Set(),gact:0,held:new Set(),acts:[],parts:{},lastQ:0,gpos:null,gfr:false,lp:null,sx:null,wait:null,lost:0,gid:'',glast:0,gold:new Set()});clearTimeout(NET.waitT);$('ohostbtns').hidden=true;$('onl').classList.remove('linked');LOB.me=null;LOB.them=null;LOB.lastK='';$('olob').hidden=true}
+  clearTimeout(NET.busyT);NET.busyT=null;
+  Object.assign(NET,{r:null,role:null,on:false,me:0,hostPeer:null,guestPeer:null,guestName:'',gheld:new Set(),gact:0,held:new Set(),acts:[],parts:{},lastQ:0,gpos:null,gfr:false,lp:null,sx:null,wait:null,lost:0,gid:'',glast:0,gold:new Set(),fo:'',semEsp:false});foraTick();clearTimeout(NET.waitT);$('ohostbtns').hidden=true;$('onl').classList.remove('linked');LOB.me=null;LOB.them=null;LOB.lastK='';$('olob').hidden=true}
 async function netHost(){
   netReset();const room=await netRoom(),db=await netDb();if(!room&&!db){ostat('Não deu pra conectar agora. Confira a internet e tente de novo.');return}
   const code=String(1000+Math.floor(Math.random()*9000));
@@ -1236,17 +1239,21 @@ function netPeersHost(ch){
   const cand=ps.find(p=>isG(p)&&p.peer!==NET.guestPeer&&!/^db-/.test(p.peer));  // o canal reserva é o mesmo aparelho, não conta
   if(g&&cand){const pc=cand.presence,same=(pc.id&&pc.id===NET.gid)||String(pc.nm||'').trim().toLowerCase()===NET.guestName.toLowerCase();if(same||now-(NET.glast||0)>12000){gold.add(g.peer);g=null}}
   if(NET.guestPeer&&!g){const nm=NET.guestName;NET.guestPeer=null;NET.on=false;$('onl').classList.remove('linked');NET.gheld=new Set();NET.r.presence({g:null});
-    // em jogo: pausa e guarda o lugar por 5 minutos
-    if(S.screen==='game'){if(!NET.wait){NET.wait={nm,until:Date.now()+WAITMS,spd:S.speed};S.speed=0;netWaitShow()}}
+    // em jogo: continua por 1 minuto; se não voltar, pausa e guarda o lugar por 5 minutos (foraTick)
+    if(S.screen==='game'){foraParceiro(nm)}
     else ostat(`Código da sala:<span class="ocode">${NET.code}</span>${esc(nm)} saiu.<br><b class="owait">⏳ Esperando parceiro...</b>`);LOB.them=null;LOB.lastK='';if(LOB.me)LOB.me.ok=0;lobRender();hud(true)}
   if(!g){g=cand||ps.find(isG);
     if(g){NET.guestPeer=g.peer;NET.on=true;NET.gpos=null;NET.glast=now;NET.gid=String(g.presence.id||'');$('onl').classList.add('linked');NET.gact=0;NET.gsess='';NET.guestName=String(g.presence.nm||'Jogador 2').slice(0,12);NET.r.presence({g:g.peer});
-      const back=NET.wait;if(back){NET.wait=null;if(S.screen==='game')S.speed=back.spd||S.lastSpeed||1;NET.gep=(NET.gep||0)+1;NET.lst='';NET.lp=null;netWaitShow()}
+      const back=NET.wait;if(back){if(!g.presence.f)NET.wait=null;foraTick();NET.gep=(NET.gep||0)+1;NET.lst='';NET.lp=null;netWaitShow()}
       if(S.screen==='menu'){ostat(`Código da sala:<span class="ocode">${NET.code}</span><b>${esc(NET.guestName)} entrou!</b> Agora cada um escolhe quem vai ser.`);$('ohostbtns').hidden=!svBest();$('ocont').hidden=!svBest();lobInit()}
-      else if(S.screen==='game')toast(back?`${esc(NET.guestName)} voltou! O jogo continua de onde parou, com o(a) ${esc(S.players[1].name)}.`:`${esc(NET.guestName)} entrou na sala e controla o(a) ${esc(S.players[1].name)}.`,-1);
+      else if(S.screen==='game'&&!NET.wait)toast(back?`${esc(NET.guestName)} voltou! O jogo continua, com o(a) ${esc(S.players[1].name)}.`:`${esc(NET.guestName)} entrou na sala e controla o(a) ${esc(S.players[1].name)}.`,-1);
       UI.keys.clear();hud(true)}}
   if(!g)return;
-  const pr=g.presence||{};if(S.screen==='menu')lobGot(pr.lb);NET.gheld=new Set((pr.h||[]).filter(c=>P2CODES.has(c)));
+  const pr=g.presence||{};if(S.screen==='menu')lobGot(pr.lb);
+  // o outro jogador avisou que saiu da tela (f) ou que voltou
+  if(pr.f){if(S.screen==='game')foraParceiro(NET.guestName)}
+  else{NET.semEsp=false;if(NET.wait){NET.wait=null;foraTick();netWaitShow();if(S.screen==='game')toast(`${esc(NET.guestName)} voltou! O jogo continua.`,-1)}}
+  NET.gheld=new Set((pr.h||[]).filter(c=>P2CODES.has(c)));
   if(pr.s!==NET.gsess){NET.gsess=pr.s;NET.gact=0;NET.gpos=null}
   if(pr.q)netGotPos(pr.q);
   (pr.a||[]).forEach(a=>{if(!Array.isArray(a)||!(a[0]>NET.gact))return;NET.gact=a[0];
@@ -1261,7 +1268,7 @@ async function netJoin(){
   if(!/^\d{4}$/.test(code)){ostat('O código tem 4 números.');return}if(!nm){ostat('Escreva seu nome.');$('oname').focus();return}
   netReset();const room=await netRoom(),db=await netDb();if(!room&&!db){ostat('Não deu pra conectar agora. Confira a internet e tente de novo.');return}
   NET.code=code;NET.r=netLink(room,db,'guest');
-  NET.role='guest';NET.me=1;NET.r.presence({r:'g',c:code,nm,s:NET.sess,id:GID,h:[],a:[]}).catch(()=>{});
+  NET.role='guest';NET.me=1;NET.r.presence({r:'g',c:code,nm,s:NET.sess,id:GID,h:[],a:[],f:document.hidden?1:null}).catch(()=>{});
   try{localStorage.setItem('cdz3d-sala',JSON.stringify({code,nm,at:Date.now()}))}catch(e){}
   ostat('Procurando a sala…'+netDiag());
   NET.offs.push(NET.r.onPeers(netPeersGuest));NET.probe='';netProbe();
@@ -1299,15 +1306,49 @@ function guestToMenu(msg){if(S.screen!=='menu'){S={screen:'menu',mode:S.mode||'c
 function netPres(){if(NET.role==='guest'&&NET.r)NET.r.presence({h:[...NET.held]}).catch(()=>{})}
 /* reconexão: aviso por cima do jogo enquanto o parceiro (ou o PC) está fora */
 function netWaitShow(){const el=$('nwait');if(!el)return;const now=Date.now();
-  if(NET.role==='host'&&NET.wait&&S.screen==='game'){const w=NET.wait,left=w.until-now;if(left<=0){netWaitEnd();return}
-    el.hidden=false;$('nwaitT').innerHTML=`${esc(w.nm)} desconectou, aguardando...<small>O jogo fica pausado e o lugar guardado por mais ${mmss(left)}. Pra voltar, é só abrir o jogo de novo e entrar com o código <b>${NET.code}</b>.</small>`;$('nwaitB').textContent='Jogar sem esperar'}
+  if(NET.role==='host'&&NET.wait&&S.screen==='game'){const w=NET.wait,left=w.until-now;if(!w.until){el.hidden=true;return}if(left<=0){netWaitEnd();return}
+    el.hidden=false;$('nwaitT').innerHTML=NET.on?`${esc(w.nm)} saiu da tela há mais de 1 minuto<small>O jogo pausou e continua sozinho quando ${esc(w.nm)} voltar. Esperando por mais ${mmss(left)}.</small>`:`${esc(w.nm)} saiu há mais de 1 minuto, aguardando...<small>O jogo fica pausado e o lugar guardado por mais ${mmss(left)}. Pra voltar, é só abrir o jogo de novo e entrar com o código <b>${NET.code}</b>.</small>`;$('nwaitB').textContent='Jogar sem esperar'}
   else if(NET.role==='guest'&&NET.lost&&S.screen==='game'){const left=NET.lost+WAITMS-now;
     if(left<=0){const c=NET.code;NET.lost=0;guestToMenu(`Não deu pra reconectar. Quando o PC estiver com o jogo aberto, entre de novo com o código ${c}.`);netReset();el.hidden=true;return}
     el.hidden=false;$('nwaitT').innerHTML=`Sem conexão com o PC, tentando voltar...<small>Seu personagem fica guardado. Tentando por mais ${mmss(left)}.</small>`;$('nwaitB').textContent='Sair da sala'}
+  else if(NET.role==='guest'&&NET.fo&&S.screen==='game'){el.hidden=false;$('nwaitT').innerHTML=`${esc(NET.fo)} saiu da tela há mais de 1 minuto<small>O jogo pausou e continua sozinho quando ${esc(NET.fo)} voltar.</small>`;$('nwaitB').textContent='Sair da sala'}
   else el.hidden=true}
-function netWaitEnd(){const w=NET.wait;if(!w)return;NET.wait=null;netWaitShow();
-  if(S.screen==='game'){S.speed=w.spd||S.lastSpeed||1;toast(`${esc(w.nm)} não voltou. O Jogador 2 usa as setas deste teclado; se voltar, é só entrar com o código ${NET.code}.`,-1,true);hud(true)}}
-setInterval(netWaitShow,500);
+function netWaitEnd(){const w=NET.wait;if(!w)return;NET.wait=null;NET.semEsp=true;foraTick();netWaitShow();
+  if(S.screen==='game'){toast(NET.on?`O jogo segue sem esperar ${esc(w.nm)}.`:`${esc(w.nm)} não voltou. O Jogador 2 usa as setas deste teclado; se voltar, é só entrar com o código ${NET.code}.`,-1,true);hud(true)}}
+setInterval(()=>{foraTick();netWaitShow()},500);
+function foraParceiro(nm){if(NET.wait||NET.semEsp)return;NET.wait={nm,desde:Date.now(),until:0};toast(`${esc(nm)} saiu da tela. O jogo continua; se passar de 1 minuto, ele pausa.`,-1)}
+// decide se o jogo fica pausado por ausência (quem roda o jogo decide pelos dois)
+function foraTick(){
+  if(NET.role==='guest'||S.screen!=='game'){FORA.p=false;return}
+  const now=Date.now(),w=NET.wait;if(w&&!w.until&&now-w.desde>=FORAMS)w.until=now+WAITMS;
+  const eu=document.hidden&&FORA.eu&&now-FORA.eu>=FORAMS,deve=!!(eu||(w&&w.until));
+  if(deve&&!FORA.p){FORA.p=true;FORA.spd=S.speed;S.speed=0;NET.lst='';hud(true)}
+  else if(!deve&&FORA.p){FORA.p=false;if(!S.speed)S.speed=FORA.spd;NET.lst='';hud(true)}
+}
+// com a tela escondida o navegador para o desenho e freia os relógios da página; um Worker não é freado e mantém o jogo andando
+function foraPasso(){
+  if(!document.hidden)return;foraTick();
+  const now=performance.now();let dt=Math.min(1.2,(now-last)/1000);
+  if(now-FORA.bat>2000){FORA.bat=now;if(NET.r&&NET.role)NET.r.presence({}).catch(()=>{})}  // sinal de vida: não cai da sala
+  if(NET.role==='guest'||dt<.04)return;last=now;
+  for(;dt>.001;dt-=.05){const d=Math.min(.05,dt);
+    if(S.screen==='game'){update(d);if(S.speed)evTick(d)}else if(S.screen==='cut'&&NET.on)cutUpdate(d);else break}
+  if(S.screen==='game'&&now-FORA.hud>500){FORA.hud=now;hud()}
+  netEnvia();
+}
+function foraMuda(){
+  const h=document.hidden,jogo=S.screen==='game',antes=FORA.p;FORA.eu=h?Date.now():0;
+  if(h&&!FORA.w&&!FORA.iv){
+    try{const u=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),50)'],{type:'text/javascript'}));FORA.w=new Worker(u);URL.revokeObjectURL(u);FORA.w.onmessage=foraPasso;
+      FORA.w.onerror=()=>{if(FORA.w){FORA.w.terminate();FORA.w=null;FORA.iv=setInterval(foraPasso,50)}}}
+    catch(e){FORA.w=null;FORA.iv=setInterval(foraPasso,50)}}
+  else if(!h){if(FORA.w)FORA.w.terminate();FORA.w=null;clearInterval(FORA.iv);FORA.iv=null}
+  if(NET.role==='guest'){if(h){NET.held.clear();UI.keys.clear()}if(NET.r)NET.r.presence(h?{f:1,h:[]}:{f:null}).catch(()=>{});return}
+  foraTick();
+  if(jogo&&NET.role==='host'&&NET.on){const nm=esc(S.players[0].name);toast(h?`${nm} saiu da tela. O jogo continua; se passar de 1 minuto, ele pausa.`:`${nm} voltou! O jogo continua.`,1)}
+  if(jogo&&!h&&antes&&!FORA.p)toast('Você ficou mais de 1 minuto fora e o jogo pausou. Continuando de onde parou!',0);
+}
+document.addEventListener('visibilitychange',foraMuda);
 /* ---------- online: os dois escolhem o próprio personagem numa tela compartilhada ----------
    cada aparelho manda a sua escolha pela presença (lb); ninguém escolhe pelo outro; não pode a mesma roupa nem o mesmo nome;
    quem criou a sala só começa quando os dois confirmarem */
@@ -1370,7 +1411,7 @@ function netAct(a){if(NET.role!=='guest'||!NET.r)return;const me=S.players&&S.pl
 // anfitrião: manda posições 20x por segundo (só o que mudou; tudo de novo a cada 1 s)
 // e o estado inteiro ~2,5x por segundo (em pedaços de até 4 KB, e só se mudou)
 NET.lp=null;NET.lst='';
-setInterval(()=>{
+function netEnvia(){
   if(NET.role!=='host'||!NET.on||!NET.r)return;NET.tick++;
   if(S.screen==='cut'){if(NET.tick%4===0)NET.r.emit('ps',{cut:[S.mode,S.slide,CUT.line,CUT.skip[0],CUT.skip[1]],su:S.setup}).catch(()=>{});return}
   if(!(S.screen==='game'||S.screen==='over')){if(NET.tick%20===0)NET.r.emit('wt',1).catch(()=>{});return}
@@ -1383,10 +1424,12 @@ setInterval(()=>{
   if(NET.tick%8)return;
   const now=performance.now(),snap={s:S,pan:UI.pan,ni:UI.npc&&UI.npc[1]?NPCS.indexOf(UI.npc[1]):-1,np:NPCS,
     bu:BUSES.map(b=>[b.dir,b.at,b.wait,b.hold??null]),to:UI.toasts.filter(t=>t.who!==0).map(t=>[t.txt,t.who,t.bad?1:0,Math.round((t.until-now)/500)*500,t.av||0])};
+  snap.fo=FORA.p&&document.hidden?S.players[0].name:'';
   const txt=JSON.stringify(snap);if(txt===NET.lst&&NET.tick%40)return;NET.lst=txt;
   const q=++NET.q,CH=2400,n=Math.ceil(txt.length/CH);
   for(let k=0;k<n;k++)NET.r.emit('st',{q,k,n,d:txt.slice(k*CH,(k+1)*CH)}).catch(()=>{});
-},50);
+}
+setInterval(netEnvia,50);
 // quem entrou manda a própria posição (anda na hora no celular; o PC só confirma)
 function netSendPos(force){const p=S.players&&S.players[NET.me];if(!p||!NET.r)return;const now=performance.now(),x=Math.round(p.x*10)/10,y=Math.round(p.y*10)/10;
   if(!force&&x===NET.sx&&y===NET.sy)return;const viaDb=NET.hostPeer==='db-h';if(now-NET.st<(viaDb?250:50))return;
@@ -1400,7 +1443,7 @@ function netPart(d){
   for(const q in NET.parts)if(+q<=d.q)delete NET.parts[q];NET.lastQ=d.q;guestApply(snap);
 }
 function guestApply(snap){
-  const ns=snap.s;if(!ns||!ns.players)return;NET.lastHeard=performance.now();
+  const ns=snap.s;if(!ns||!ns.players)return;NET.lastHeard=performance.now();NET.fo=String(snap.fo||'').slice(0,12);
   const old=S,prevScr=old.screen,prevEv=JSON.stringify(old.ev||null);
   ns.players.forEach((p,i)=>{const o=old.players&&old.players[i];if(!o){p._tx=p.x;p._ty=p.y;return}
     // posição/animação vêm do canal rápido (ps); o estado completo não mexe nelas, senão o boneco "volta"
@@ -4052,7 +4095,7 @@ function hud(force){
   $('hRel').textContent=relTxt()+(S.bebe?` · bebê ${Math.round(S.bebe.cuid)}%`:'');
   $('hFridge').textContent=`${S.casa.ref} refeições · ${S.casa.ingr} pacotes`;
   document.querySelectorAll('#spd button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===S.speed));
-  $('pause').hidden=!(S.speed===0&&S.screen==='game'&&!S.ev);
+  $('pause').hidden=!(S.speed===0&&S.screen==='game'&&!S.ev&&!FORA.p&&!NET.fo);
   $('split').setAttribute('aria-pressed',VIEW.split);$('split').textContent=VIEW.split?'Tela dividida':'Tela única';
   S.players.forEach((p,i)=>{const el=$('kit'+i),t=p.turno;el.hidden=!t||S.screen!=='game'||!!UI.pan[i]||!meu(i);if(!t)return;
     const K=S.kit[t.k],R=KIT[t.k],j=JOBS[t.j],cs=t.k==='b'?'Chapa':'Forno';
@@ -4094,7 +4137,7 @@ function hud(force){
      $('hVida').textContent=`${V.ic} ${V.n} · ${V.txt}`;
      $('hVidaT').innerHTML=nx?`Próxima fase: <b>${VIDA[nx.f].ic} ${VIDA[nx.f].n}</b> (${VIDA[nx.f].txt}) · custa ${money(nx.preco)}${nx.reqs.length?' · pede '+nx.reqs.map(([c,t])=>(c?'✓ ':'✗ ')+t).join(', '):''} · onde: ${nx.onde}.`:'Vocês chegaram ao topo. Aproveitem!'}}
   if(TOUCH){document.body.classList.toggle('mob',S.screen==='game'||S.screen==='over')}
-  $('card0').hidden=NET.on&&NET.me!==0;$('card1').hidden=NET.on&&NET.me!==1;
+  $('card0').hidden=remoto()&&NET.me!==0;$('card1').hidden=remoto()&&NET.me!==1;
 }
 function renderOver(){
   const days=Math.floor(S.t/1440),F=S.final||{id:'despejo',txt:S.over||''};
