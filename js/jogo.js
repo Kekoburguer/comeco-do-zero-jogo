@@ -3532,7 +3532,10 @@ function build0(){
   // chuva
   {const N=3800,pos=new Float32Array(N*3);for(let k=0;k<N;k++){pos[k*3]=-32+Math.random()*(W/U+11);pos[k*3+1]=Math.random()*14;pos[k*3+2]=-18+Math.random()*42}
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
-   G.rain=new T.Points(geo,new T.PointsMaterial({color:'#d6e6ff',size:.09,transparent:true,opacity:.75,depthWrite:false}));G.rain.visible=false;G.sc.add(G.rain)}
+   G.rain=new T.Points(geo,new T.PointsMaterial({color:'#d6e6ff',size:.09,transparent:true,opacity:.75,depthWrite:false}));G.rain.visible=false;
+   // a placa de vídeo é quem faz os pingos caírem: antes as 3800 posições eram refeitas e reenviadas a cada quadro
+   G.rainY={value:0};G.rain.frustumCulled=false;G.rain.material.onBeforeCompile=sh=>{sh.uniforms.cai=G.rainY;
+    sh.vertexShader='uniform float cai;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.y=mod(transformed.y-cai,14.);')};G.sc.add(G.rain)}
   G.skyRain=new T.Color('#7d8a96');
 
   // obra
@@ -3735,8 +3738,7 @@ function draw(){
   G.sun.intensity=(.62*(1-night)+.06)*(1-rn*.5);G.sun.color.setRGB(1,1-dusk*.25,1-dusk*.45);
   G.hemi.intensity=.36*(1-night)+.2;
   if(G.flash>0){G.hemi.intensity+=G.flash*1.4;G.flash-=dt*2.5}
-  G.rain.visible=!!rn;if(rn){const a=G.rain.geometry.attributes.position,arr=a.array,f=Math.min(dt,.05)*(S.speed?16:4);
-    for(let k=1;k<arr.length;k+=3){arr[k]-=f;if(arr[k]<0)arr[k]+=14}a.needsUpdate=true}
+  G.rain.visible=!!rn;if(rn)G.rainY.value=(G.rainY.value+Math.min(dt,.05)*(S.speed?16:4))%14;
   G.winMat.emissiveIntensity=night*.9;G.offWin.emissiveIntensity=night*.9;G.bulb.emissiveIntensity=night*1.2;
   G.lamps.forEach(l=>l.intensity=night*1.5);G.home.intensity=S.corte?0:night*1.1;
   // casa: móveis comprados, sofá novo, sujeira e visita
@@ -3811,6 +3813,11 @@ function draw(){
   const w=cv.clientWidth,hh=cv.clientHeight,split=VIEW.split&&!NET.on&&!TOUCH,R=G.R;
   $('divider').hidden=!split;if(document.body.classList.contains('split2')!==split){document.body.classList.toggle('split2',split);renderToasts()}
   R.setScissorTest(true);
+  // prepara a chuva e os guarda-chuvas logo que o jogo abre (num cantinho, coberto pelo desenho de verdade): sem isso o jogo congelava na primeira chuva
+  if(!G.chuvaOk&&G.views[0].t){G.chuvaOk=1;const um=[...G.ch,...G.npc].filter(Boolean).map(c=>c.um),era=[G.rain.visible,...um.map(u=>u.visible)],ms=[];
+    G.rain.visible=true;um.forEach(u=>{u.visible=true;u.traverse(m=>{if(m.isMesh){m.frustumCulled=false;ms.push(m)}})});
+    R.setViewport(0,0,2,2);R.setScissor(0,0,2,2);R.render(G.sc,G.views[0].cam);
+    G.rain.visible=era[0];um.forEach((u,k)=>u.visible=era[k+1]);ms.forEach(m=>m.frustumCulled=true)}
   const vs=split?[[0,w/2],[w/2,w-w/2]]:[[0,w]];
   G.views.forEach((V,v)=>{
     const on=v<vs.length;V.box.hidden=!on;if(!on){V.t=null;return}
