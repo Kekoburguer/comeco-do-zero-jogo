@@ -4,7 +4,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ===== RITMO DO JOGO: é só mudar os números aqui ===== */
 const RITMO={
   minutosPorSegundo:2.4,  // minutos do relógio do jogo a cada segundo real, na velocidade 1x. 2.4 = metade da velocidade de antes (1 hora do jogo ≈ 25 s reais; era 4.8 ≈ 12 s)
-  diaRapido:1.4,        // das 6h às 20h o relógio anda 1.4x mais rápido (1 hora ≈ 18 s reais). Só o relógio: fome, sede, energia, sono, banho, faxina e entregas duram o mesmo tempo real de antes
+  diaRapido:1.923,      // das 6h às 20h o relógio anda 1.923x mais rápido (1 hora ≈ 13 s reais; conta: 25 ÷ segundos desejados). Só o relógio: fome, sede, energia, sono, banho, faxina e entregas duram o mesmo tempo real de antes
   noiteLenta:.6,        // das 20h às 6h o relógio anda nesse ritmo (0.6 = 40% mais devagar), pra dar tempo de voltar pra casa e deitar
   sonoRapido:3,         // quando TODOS estão dormindo, o relógio anda 3x mais rápido (a noite de sono passa logo)
   fomePorHora:1.2,      // quanto a fome cai por hora do jogo (100 → 0 em ~83 h do jogo ≈ 17 min reais; antes 1.8 ≈ 9 min)

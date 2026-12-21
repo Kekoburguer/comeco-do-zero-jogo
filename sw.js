@@ -1,6 +1,6 @@
 // Guarda os arquivos do jogo no aparelho pra abrir rápido e funcionar como app.
 // Sempre tenta a versão nova primeiro; se estiver sem internet, usa a guardada.
-const VERSAO = '2026-12-21T22:17';
+const VERSAO = '2026-12-21T22:23';
 const CACHE = 'cdz3d-' + VERSAO;
 const ARQUIVOS = ['./', 'index.html', 'css/estilo.css', 'js/config.js', 'js/sala.js', 'js/jogo.js', 'js/app.js',
   'vendor/three.min.js', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/icone-512.png'];
