@@ -17,7 +17,7 @@ const RITMO={
   higienePorHora:2.2,    // higiene cai isso por hora do jogo (100 → 0 em ~45 h); chuveiro volta a 100
   onibusEsperaSeg:10    // quem entra no ônibus tem esse tanto de segundos pra escolher o destino; senão o ônibus vai embora sem a pessoa
 };
-const W=2100,H=600,MPS=RITMO.minutosPorSegundo,CYCLE=5*1440,CW=960,CH=420;
+const XMIN=-90,W=2100,H=600,MPS=RITMO.minutosPorSegundo,CYCLE=5*1440,CW=960,CH=420;
 const SK={at:'Atendimento',ti:'Informática',fo:'Força',co:'Cozinha'};
 const FORM={
   atd:{n:'Atendente de loja',s:{at:2,ti:0,fo:0,co:1}},
@@ -127,6 +127,13 @@ LOJAS.forEach(l=>{LOJA[l.k]=l;const [x0,y0,w,d]=l.r,S_=l.side==='S',X0=PLACES[l.
   l.walls=[ws[S_?0:1],[x0,y0,8,d],[x0+w-8,y0,8,d],[x0,l.wy,X0-25-x0,8],[X0+25,l.wy,x0+w-X0-25,8],l.counter];
   l.door=[X0-25,l.wy,50,8];l.wallsD=[...l.walls,l.door];lojaWalls(l);
   PLACES[l.k].x=l.spot.x;PLACES[l.k].y=l.spot.y});
+/* prateleiras do mercado e do shopping: cada parte tem os seus produtos; pega aqui, paga no caixa.
+   x = centro · w = largura · v = distância da porta · d = fundura · sv = onde a pessoa fica */
+const GOND={};{const pr=(l,k,n,cor,x,w,v,d,sv,it)=>(GOND[l]||(GOND[l]=[])).push({k,n,cor,x,w,v,d,sv,it}),M=LOJA.mercado,Z=LOJA.shop;
+  pr('mercado','farm','Farmácia','#2f9a6a',M.X0-50,48,122,12,106,['ale','gri']);pr('mercado','pao','Padaria','#c9803a',M.X0,48,122,12,106,['pao']);pr('mercado','util','Utilidades','#4f6d8f',M.X0+50,48,122,12,106,['gs']);
+  pr('mercado','cong','Congelados','#3f8fc4',M.X0-71,68,173,11,156,['mar']);pr('mercado','beb','Bebidas','#22988a',M.X0,68,173,11,156,['agua']);pr('mercado','horti','Hortifruti','#5b9a46',M.X0+71,68,173,11,156,['ing','feira']);
+  pr('shop','roupa','Roupas','#8e63b0',Z.X0-20,70,78,10,61,['soc','esp','cas']);
+  pr('shop','bike','Bicicletas','#e8573f',Z.X0-58,54,122,11,105,['bike']);pr('shop','pres','Presentes','#b04ad0',Z.X0,54,122,11,105,['pre','gr']);pr('shop','lan','Lanches','#c9803a',Z.X0+58,54,122,11,105,['cafe','sorv'])}
 const lojaAberta=l=>{const o=PLACES[l.k].open,h=hourOf(S.t);return h>=o[0]&&h<o[1]&&vivaAb(l.k)};
 const STOPS=[{n:'Casa',x:320,y:268},{n:'Shopping',x:600,y:345},{n:'Mercado',x:940,y:268},{n:'Obra · Lanchonete',x:1165,y:345},{n:'Praça',x:1600,y:345},{n:'Keko',x:1790,y:268},{n:'Rodoviária',x:2000,y:345}];
 const SPOTS=[
@@ -137,7 +144,8 @@ const SPOTS=[
   {id:'berco',n:'Berço',x:270,y:95,need:()=>!!S.bebe},{id:'pet',get n(){return S.pet?'Pote do '+S.pet.nome:'Pet'},x:280,y:140,need:()=>!!S.pet},{id:'rodov',get n(){return S.city>=2?'Imobiliária':'Rodoviária'},x:2072,y:350},
   ...['mercado','lanch','escr','obra','hamb','pizz','pad','acad','shop','escola'].map(k=>({id:'chefe:'+k,need:PLACES[k].need,get n(){return 'Falar com '+BOSS[k].n},get x(){return bossPos(k).x},get y(){return bossPos(k).y}})),
   ...STOPS.map((s,k)=>({id:'bus'+k,get n(){return busHere(k)>=0?'Entrar no ônibus · R$ 5':'Ponto de ônibus · '+s.n},x:s.x,y:s.y})),
-  ...Object.entries(PLACES).map(([id,p])=>({id,n:p.n,x:p.x,y:p.y,need:p.need})),...KSPOTS
+  ...Object.entries(PLACES).map(([id,p])=>({id,get n(){return GOND[id]?(S.players||[]).some(q=>q.cesta?.l===id)?'Caixa · pagar a cesta':'Caixa · '+p.n:p.n},x:p.x,y:p.y,need:p.need})),...KSPOTS,
+  ...Object.entries(GOND).flatMap(([l,a])=>a.map(s=>({id:'pr:'+l+':'+s.k,n:'Prateleira · '+s.n,x:s.x,y:LOJA[l].yv(s.sv)})))
 ];
 const SOLID=[...[[30,30,370,8],[30,30,8,220],[392,30,8,220],[30,242,170,8],[250,242,150,8],[560,370,340,200],
   [980,40,410,8],[980,40,8,200],[1382,40,8,200],[980,232,160,8],[1190,232,200,8],[1008,48,314,30],[988,130,342,12],...KEKO_MESAS.map(([x,y])=>[x-13,y-13,26,26]),
@@ -516,7 +524,7 @@ function scNoite(c,t,amigos){
   else{fill(c,'#d8cfbf',360,302,260,28);fill(c,'#efe9dc',370,296,60,12);
     if(t>1){c.fillStyle='#d9a35b';c.beginPath();c.ellipse(476,302,14,7,0,0,7);c.fill()}}
   if(t>3.5){c.save();c.globalAlpha=ease((t-3.5)/1.5);fill(c,'#f6e27a',170,110,170,84);c.textAlign='center';c.fillStyle='#2a1d17';c.font='800 26px "Baloo 2",sans-serif';
-    c.fillText(amigos?'R$ 600':'R$ 500',255,148);c.fillStyle='#c0392b';c.font='800 15px Nunito,sans-serif';c.fillText('aluguel R$ 700 · dia 5',255,178);c.restore()}
+    c.fillText('R$ 350',255,148);c.fillStyle='#c0392b';c.font='800 15px Nunito,sans-serif';c.fillText('aluguel R$ 700 · dia 5',255,178);c.restore()}
 }
 function scEscola(c,t){
   sky(c,['#ff8f6b','#ffc58a','#ffe1a8']);glow(c,780,260,260,'rgba(255,240,180,.55)');c.fillStyle='#fff2c8';c.beginPath();c.arc(780,270,44,0,7);c.fill();
@@ -574,7 +582,7 @@ function scVaquinha(c,t){
   fill(c,'#7a4e36',300,252,360,18);fill(c,'#5a3a28',320,270,12,60);fill(c,'#5a3a28',628,270,12,60);
   for(let i=0;i<6;i++){const n=Math.floor(clamp(t*3-i*1.2,0,6+i));for(let k=0;k<n;k++){c.fillStyle=k%2?'#e0a22b':'#f2b134';c.beginPath();c.ellipse(350+i*52,248-k*6,18,6,0,0,7);c.fill()}}
   if(t>1.5){fill(c,'#5f9a5a',560,238,60,14);fill(c,'#6fb06a',566,230,60,14)}
-  lbl(c,'R$ '+Math.round(ease(t/4.5)*600),480,150,58,'#f2b134');
+  lbl(c,'R$ '+Math.round(ease(t/4.5)*350),480,150,58,'#f2b134');
 }
 function scTitulo(c,t,sub){
   fill(c,'#000',0,0,CW,CH);glow(c,CW/2,CH/2,380,`rgba(242,177,52,${.12*ease(t/2)})`);
@@ -589,7 +597,7 @@ const SCENES={
     {d:scChuva,lines:['Naquela noite choveu. O mesmo ponto de ônibus de sempre.','{0}: "Eu cansei de me despedir de você todo dia."','{0}: "E se a gente morasse junto? Do zero. Sem ajuda de ninguém."','{1}: "Mesmo sem dinheiro? Mesmo sem nada?"','{1}: "...Sim. Mil vezes sim."']},
     {d:scLig(MAE,1,'#4a3424'),lines:['Véspera da mudança. A última ligação pra casa.','Mãe de {1}: "{f1}, tem certeza? Aqui sempre vai ter um prato de comida pra você."','{1}: "Eu sei, mãe. É justamente por isso que eu consigo ir."','Mãe de {1}: "Então vai. E me liga todo dia. Promete?"','Do outro lado da cidade, o pai de {0} só disse: "Tô orgulhoso de você." E desligou rápido, pra não chorar.']},
     {d:scMudanca,lines:['Sábado de manhã. Um carro emprestado do tio.','Tudo o que eles tinham coube numa viagem só: quatro caixas, um colchão e um ventilador.']},
-    {d:(c,t)=>scNoite(c,t,false),lines:['Primeira noite. Sem cama, sem cortina, sem fogão funcionando.','Um pão dividido no meio, em cima do colchão no chão.','{1}: "A gente não tem nada, né?"','{0}: "A gente tem a gente. E amanhã cedo eu saio pra procurar emprego."','R$ 500 guardados. Um aluguel de R$ 700 que vence no dia 5. O relógio começou a correr.']},
+    {d:(c,t)=>scNoite(c,t,false),lines:['Primeira noite. Sem cama, sem cortina, sem fogão funcionando.','Um pão dividido no meio, em cima do colchão no chão.','{1}: "A gente não tem nada, né?"','{0}: "A gente tem a gente. E amanhã cedo eu saio pra procurar emprego."','R$ 350 guardados. Um aluguel de R$ 700 que vence no dia 5. O relógio começou a correr.']},
     {d:(c,t)=>scTitulo(c,t,'Capítulo 1 · O apê vazio'),title:1,lines:['']}
   ],
   amigos:[
@@ -598,8 +606,8 @@ const SCENES={
     {d:scInterior,lines:['Longe dali, a oficina onde {1} trabalhava desde os 16 fechou as portas.','A casa da família foi posta à venda pra pagar as dívidas.','{1}: "Aqui não tem mais nada pra mim."','Uma mochila, uma passagem só de ida, e uma mensagem pro melhor amigo.']},
     {d:scRodoviaria,lines:['Seis da manhã. Rodoviária.','{1}: "Eu não tenho pra onde ir, cara."','{0}: "Eu também não. Então a gente vai junto."','{0}: "Lembra da promessa?"']},
     {d:scLig(PAI,1,'#3a2c3c'),lines:['Na primeira noite na cidade, {1} liga pra casa.','Pai de {1}: "Chegou bem? Se apertar, você volta. A porta aqui tá sempre aberta."','{1}: "Valeu, pai. Mas dessa vez eu vou ficar."','O pai ficou um tempão em silêncio. Depois disse só: "Cuida do seu amigo."']},
-    {d:scVaquinha,lines:['Juntaram tudo: o acerto da oficina, o último salário, as moedas do pote da tia.','R$ 600. Nem um real a mais.']},
-    {d:(c,t)=>scNoite(c,t,true),lines:['Primeira noite. Dois sacos de dormir, chuva na janela, uma caixa de pizza vazia de enfeite.','{1}: "Nem videogame, nem pizza todo dia, né?"','{0}: "Ainda não. Mas a promessa era dividir um apê. Essa parte a gente já cumpriu."','R$ 600 no bolso. Um aluguel de R$ 700 vencendo no dia 5.']},
+    {d:scVaquinha,lines:['Juntaram tudo: o acerto da oficina, o último salário, as moedas do pote da tia.','R$ 350. Nem um real a mais.']},
+    {d:(c,t)=>scNoite(c,t,true),lines:['Primeira noite. Dois sacos de dormir, chuva na janela, uma caixa de pizza vazia de enfeite.','{1}: "Nem videogame, nem pizza todo dia, né?"','{0}: "Ainda não. Mas a promessa era dividir um apê. Essa parte a gente já cumpriu."','R$ 350 no bolso. Um aluguel de R$ 700 vencendo no dia 5.']},
     {d:(c,t)=>scTitulo(c,t,'Capítulo 1 · Promessa é promessa'),title:1,lines:['']}
   ]
 };
@@ -660,7 +668,7 @@ $('cskip').addEventListener('click',cutSkip);
 function newGame(){
   const casal=S.mode==='casal';
   musicStop();svBackup();
-  S={screen:'game',mode:S.mode,setup:S.setup,slide:0,fast:S.fast,cfast:S.cfast,cid:{pts:0,fase:0},t:7*60,speed:1,money:casal?500:600,earned:0,
+  S={screen:'game',mode:S.mode,setup:S.setup,slide:0,fast:S.fast,cfast:S.cfast,cid:{pts:0,fase:0},t:7*60,speed:1,money:350,earned:0,
      rent:{val:700,due:CYCLE,paid:0},casa:{ref:casal?3:0,ingr:0,moveis:[],suj:15,po:10,v2:1},porta:{aberta:false,avisou:false},chave:'casa',animo:70,ev:null,evDone:{},kit:{b:mkKit(),p:mkKit()},
      vis:{n:0,next:{t:S.fast?14*60:1440+16*60,tipo:'amigos'},told:false,cur:null,ate:0},contas:null,corte:false,surp:null,stats:{ped:0,cursos:0,visOk:0,contas:0},goals:{},
      clima:{hoje:!!S.fast,amanha:true},rel:{stage:0,juntos:-1,since:0},bebe:null,city:1,lastDay:0,zero:0,final:null,mapV2:true,
@@ -1419,6 +1427,7 @@ function guestFree(p){return p&&!p.busy&&!p.bus&&!UI.pan[NET.me]&&!S.ev&&S.speed
 function guestSmooth(dt){const k=1-Math.exp(-dt*14),now=performance.now();
   const me=S.players[NET.me],free=guestFree(me);
   if(me&&me.busy&&LEVANTA.has(me.busy.k)&&!UI.pan[NET.me]&&Math.hypot(JOY.x,JOY.y)>.5&&performance.now()-(NET.lev||0)>800){NET.lev=performance.now();netAct(['k','ShiftRight'])}
+  if(me&&andaFecha(NET.me)&&performance.now()-(NET.lev||0)>800){NET.lev=performance.now();netAct(['k','ShiftRight'])}
   if(free){const K=KEYS[NET.me],h=c=>K[c].some(x=>NET.held.has(x));let dx=(h('r')?1:0)-(h('l')?1:0),dy=(h('d')?1:0)-(h('u')?1:0),mag=1;
     if(JOY.x||JOY.y){dx=JOY.x;dy=JOY.y;mag=Math.hypot(dx,dy)}
     if(dx||dy)stepMove(me,dx,dy,mag,dt);
@@ -1664,11 +1673,44 @@ function arrive(p,i,j){
   if(probs.length){const B=BOSS[j.local];p.bronca={loc:j.local,atraso:probs[0].includes('atrasad')};toast(`${B.n} chamou ${esc(p.name)}: <q>${p.bronca.atraso&&p.rep<50?'Atrasado de novo?!':probs[0].includes('chuva')?'Olha o estado que você chega! Pingando no meu chão!':'Assim não dá. Quero você inteiro aqui.'}</q> (${probs.join(', ')})`,i,true);addRep(p,i,d,probs.join(', '));if(!(probs.length===1&&p.bronca.atraso)){UI.pan[i]={id:'chefe:'+j.local,sel:0};renderPanels()}}
   return !probs.length;
 }
-function umbrella(p,i,o,shut,price,desc,forte){
-  const tem=p.guarda==='r'||(p.guarda==='s'&&!forte);
-  o.push({l:`Guarda-chuva ${forte?'reforçado':'simples'} · ${money(price)}`,s:shut?'fechado agora':tem?'você já tem um':desc,dis:shut||tem||S.money<price,
-    fn:()=>{S.money-=price;p.guarda=forte?'r':'s';toast(`${esc(p.name)} comprou um guarda-chuva ${forte?'reforçado':'simples'}. Chuva não molha mais no caminho do trabalho.`,i)}});
-}
+/* ---------- cesta: pega na prateleira, paga no caixa ----------
+   p.cesta = {l: loja, it: {produto: quantidade}} · u = só 1 por vez · no(p) = por que não dá pra levar · b(p,i,n) = o que acontece ao pagar */
+const PROD={
+  mar:{n:'Marmitas (2 refeições)',pr:22,s:'vão pra geladeira de casa',b:(p,i,n)=>{S.casa.ref+=2*n;toast(`${2*n} marmitas guardadas na geladeira de casa.`,i)}},
+  agua:{n:'Garrafa de água',pr:4,s:'+35 de sede, bebe ao pagar',b:(p,i,n)=>drink(p,35*n)},
+  ing:{n:'Pacote de ingredientes',pr:35,s:'vai pra geladeira de casa',b:(p,i,n)=>{S.casa.ingr+=n;toast(`${n} pacote${n>1?'s':''} de ingredientes na geladeira de casa. É só cozinhar no fogão.`,i)}},
+  feira:{n:'Feira da semana (3 pacotes)',pr:90,s:'mais barato que 3 avulsos',b:(p,i,n)=>{S.casa.ingr+=3*n;toast(`${3*n} pacotes de ingredientes na geladeira de casa. É só cozinhar no fogão.`,i)}},
+  pao:{n:'Pão com queijo',pr:12,s:'+30 de fome, come ao pagar',b:(p,i,n)=>eat(p,30*n)},
+  ale:{n:'Remédio pra alergia',pr:30,u:1,s:'cura a alergia de pó na hora',no:p=>p.alergia?'':'só pra quem está com alergia',b:(p,i)=>{p.alergia=false;p.doente=0;toast(`${esc(p.name)} tomou o remédio e a alergia passou. Se a casa continuar empoeirada, volta.`,i)}},
+  gri:{n:'Remédio pra gripe',pr:45,u:1,s:'melhora em 4h',no:p=>p.doente>S.t&&!p.alergia?'':'só pra quem está gripado(a)',b:(p,i)=>{p.doente=Math.min(p.doente,S.t+240);p.risco=Math.max(0,(p.risco||0)-30);toast(`${esc(p.name)} tomou o remédio: em 4h melhora.`,i)}},
+  gs:{n:'Guarda-chuva simples',pr:35,u:1,s:'pode quebrar com vento forte',no:p=>p.guarda?'você já tem um':'',b:(p,i)=>{p.guarda='s';toast(`${esc(p.name)} comprou um guarda-chuva simples. Chuva não molha mais no caminho do trabalho.`,i)}},
+  gr:{n:'Guarda-chuva reforçado',pr:60,u:1,s:'não quebra nunca',no:p=>p.guarda==='r'?'você já tem um':'',b:(p,i)=>{p.guarda='r';toast(`${esc(p.name)} comprou um guarda-chuva reforçado. Chuva não molha mais no caminho do trabalho.`,i)}},
+  soc:{n:'Roupa social',pr:140,u:1,s:'+1 ponto em entrevista (vestindo)',no:p=>p.roupas?.social?'você já tem':'',b:(p,i)=>{(p.roupas||(p.roupas={})).social=1;p.roupa=1;p.veste='social';toast(`${esc(p.name)} comprou e vestiu roupa social: entrevista vai melhor. Troque de roupa no guarda-roupa de casa.`,i)}},
+  esp:{n:'Roupa esportiva',pr:90,u:1,s:'academia e futebol dão mais ânimo',no:p=>p.roupas?.esporte?'você já tem':'',b:(p,i)=>{(p.roupas||(p.roupas={})).esporte=1;p.veste='esporte';toast(`${esc(p.name)} comprou e vestiu roupa esportiva: academia e futebol animam mais.`,i)}},
+  cas:{n:'Casaco',pr:120,u:1,s:'protege do frio da noite e da chuva',no:p=>p.roupas?.casaco?'você já tem':'',b:(p,i)=>{(p.roupas||(p.roupas={})).casaco=1;p.veste='casaco';toast(`${esc(p.name)} comprou e vestiu um casaco: nada de frio à noite.`,i)}},
+  bike:{n:'Bicicleta',pr:350,u:1,s:'na rua: 60% mais rápido que a pé',no:p=>p.bike?'você já tem':'',b:(p,i)=>{p.bike=1;toast(`${esc(p.name)} comprou uma bicicleta! Na rua anda bem mais rápido, de graça.`,i)}},
+  pre:{n:'Presente',pr:50,u:1,s:'ânimo +5 (aniversário ou Natal, +15)',no:p=>p.presente===Math.floor(S.t/1440)?'já deu um presente hoje':'',b:(p,i)=>presenteDa(p,i)},
+  cafe:{n:'Café e pão de queijo',pr:14,s:'+20 de fome e de sede, na hora de pagar',b:(p,i,n)=>{drink(p,20*n);eat(p,20*n)}},
+  sorv:{n:'Sorvete',pr:10,s:'+3 de ânimo, na hora de pagar',b:(p,i,n)=>{addAnimo(3*n);eat(p,8*n)}}
+};
+const cestaTot=p=>Object.entries(p.cesta?.it||{}).reduce((a,[k,n])=>a+PROD[k].pr*n,0),cestaN=p=>Object.values(p.cesta?.it||{}).reduce((a,n)=>a+n,0);
+function cestaPoe(p,l,k,d){const c=p.cesta?.l===l?p.cesta:(p.cesta={l,it:{}});c.it[k]=(c.it[k]||0)+d;if(c.it[k]<=0)delete c.it[k];if(!Object.keys(c.it).length)p.cesta=null}
+function pratPanel(p,i,o,info,l,k){const s=GOND[l].find(x=>x.k===k),open=isOpen(l),n=cestaN(p);
+  info.push(!open?'<b class="no">Fechado agora.</b>':n?`🧺 ${n} ${n>1?'itens':'item'} · <b>${money(cestaTot(p))}</b> · pague no caixa`:'Escolha e depois pague no caixa.');
+  s.it.forEach(id=>{const P=PROD[id],q=p.cesta?.it[id]||0,no=P.no?P.no(p):'';
+    o.push({l:`${P.n} · ${money(P.pr)}`,s:q&&P.u?'✓ na cesta · toque pra devolver':no||(q?`✓ ${q} na cesta${q>=5?' (máximo)':' · toque pra pegar mais'}`:P.s),dis:!open||(!q&&!!no)||(!P.u&&q>=5),fn:()=>cestaPoe(p,l,id,q&&P.u?-1:1)})});
+  return s.n}
+function caixaPanel(p,i,o,info,l){const c=p.cesta?.l===l?p.cesta:null;
+  if(!c){info.push('🧺 Cesta vazia. Pegue os produtos nas <b>prateleiras</b> e traga aqui pra pagar.');return}
+  const T=cestaTot(p),n=cestaN(p);
+  o.push({l:`Pagar ${money(T)}`,s:S.money<T?`faltam ${money(T-S.money)}: devolva alguma coisa`:`${n} ${n>1?'itens':'item'} na cesta`,dis:S.money<T,fn:()=>{S.money-=T;p.cesta=null;Object.entries(c.it).forEach(([k,q])=>PROD[k].b(p,i,q));toast(`${esc(p.name)} pagou ${money(T)} no caixa.`,i)}});
+  Object.entries(c.it).forEach(([k,q])=>o.push({l:`${q}x ${PROD[k].n} · ${money(PROD[k].pr*q)}`,s:'toque pra devolver 1',fn:()=>cestaPoe(p,l,k,-1)}))}
+// saiu da loja sem pagar: a cesta fica lá e nada é cobrado
+function cestaTick(p,i){if(!p.cesta||inRect(p,LOJA[p.cesta.l].r))return;p.cesta=null;toast(`${esc(p.name)} saiu sem pagar: a cesta ficou na loja e nada foi cobrado.`,i)}
+// no celular, andar com o joystick fecha o painel da prateleira ou do caixa (precisa soltar o joystick uma vez depois de abrir)
+const PRAT_RE=/^(pr:|mercado$|shop$)/,ANDAF={id:null,s:0};
+function andaFecha(i){const u=UI.pan[i],m=Math.hypot(JOY.x,JOY.y);if(!u||!PRAT_RE.test(u.id)){ANDAF.id=null;return false}
+  if(ANDAF.id!==u.id){ANDAF.id=u.id;ANDAF.s=0}if(m<.2)ANDAF.s=1;return !!ANDAF.s&&m>.5}
 function startShift(p,i,jid){
   const j=JOBS[jid],k=j.kit,K=S.kit[k],ds=Math.floor(S.t/1440);
   if(!S.players.some(q=>q.turno?.loc===j.local))Object.assign(K,mkKit());
@@ -1883,6 +1925,7 @@ function escolaPanel(p,i,o,info,open){
 function panelFor(id,p,i){
   const o=[],info=[];let t='';
   if(id.startsWith('chefe:')){t=bossPanel(p,i,id.slice(6),o,info);return {t,info,o}}
+  if(id.startsWith('pr:')){const [,l,k]=id.split(':');t=pratPanel(p,i,o,info,l,k);o.push({l:'Sair',s:'',fn:()=>{UI.pan[i]=null}});return {t,info,o}}
   if(id.startsWith('viz:')){t=vizPanel(p,i,id.slice(4),o,info);return {t,info,o}}
   if(VIVA_SLOTS.includes(id)&&(!vivaOrig(id)||!vivaAb(id))){t=vivaPanel(p,i,id,o,info);return {t,info,o}}
   const buy=(l,price,fn,s,shut)=>o.push({l:`${l} · ${money(price)}`,s:shut?'fechado agora':s,dis:shut||S.money<price,fn:()=>{S.money-=price;fn()}});
@@ -1947,21 +1990,7 @@ function panelFor(id,p,i){
       break;
     default:{
       const pl=PLACES[id],open=isOpen(id);t=pl.n;info.push(`Aberto das ${pl.open[0]}h às ${pl.open[1]}h${open?'':' · <b class="no">fechado agora</b>'}`);
-      if(id==='mercado'){info.push('Comida de mercado sai bem mais barata que comer fora: cada refeição de marmita sai R$ 11 e um pacote cozinhado rende 2 a 7 refeições (lanchonete: R$ 18 cada).');
-        buy('Marmitas congeladas (2 refeições)',22,()=>{S.casa.ref+=2;toast('2 marmitas guardadas na geladeira de casa.',i)},'vão pra geladeira de casa',!open);
-        buy('Feira da semana (3 pacotes de ingredientes)',90,()=>{S.casa.ingr+=3;toast('3 pacotes de ingredientes guardados na geladeira de casa. É só cozinhar no fogão.',i)},'mais barato que 3 pacotes avulsos',!open);
-        buy('Pacote de ingredientes',35,()=>{S.casa.ingr++;toast('Ingredientes entregues na geladeira de casa.',i)},'vai para a geladeira de casa',!open);
-        buy('Garrafa de água',4,()=>drink(p,35),'+35 de sede',!open);buy('Pão com queijo',12,()=>eat(p,30),'+30 de fome',!open);umbrella(p,i,o,!open,35,'simples: pode quebrar com vento forte');
-        buy('Remédio pra alergia',30,()=>{p.alergia=false;p.doente=0;toast(`${esc(p.name)} tomou o remédio e a alergia passou. Se a casa continuar empoeirada, volta.`,i)},p.alergia?'cura a alergia de pó na hora':'só pra quem está com alergia',!open||!p.alergia);
-        buy('Remédio pra gripe (farmácia)',45,()=>{p.doente=Math.min(p.doente,S.t+240);p.risco=Math.max(0,(p.risco||0)-30);toast(`${esc(p.name)} tomou o remédio: em 4h melhora.`,i)},p.doente>S.t&&!p.alergia?'melhora em 4h':'só pra quem está gripado(a)',!open||!(p.doente>S.t)||!!p.alergia)}
-      if(id==='shop'){info.push('Abre só às 10h: quem pega serviço cedo precisa comprar no mercado.');umbrella(p,i,o,!open,60,'reforçado: não quebra nunca',true);
-        {const R=p.roupas||(p.roupas={});
-         if(!R.social)buy('Roupa social (camisa e sapato)',140,()=>{R.social=1;p.roupa=1;p.veste='social';toast(`${esc(p.name)} comprou e vestiu roupa social: entrevista vai melhor. Troque de roupa no guarda-roupa de casa.`,i)},'+1 ponto em entrevista (vestindo)',!open);
-         if(!R.esporte)buy('Roupa esportiva',90,()=>{R.esporte=1;p.veste='esporte';toast(`${esc(p.name)} comprou e vestiu roupa esportiva: academia e futebol animam mais.`,i)},'academia e futebol dão mais ânimo',!open);
-         if(!R.casaco)buy('Casaco',120,()=>{R.casaco=1;p.veste='casaco';toast(`${esc(p.name)} comprou e vestiu um casaco: nada de frio à noite.`,i)},'protege do frio da noite e da chuva',!open)}
-        if(!p.bike)buy('Bicicleta',350,()=>{p.bike=1;toast(`${esc(p.name)} comprou uma bicicleta! Na rua anda bem mais rápido, de graça.`,i)},'na rua: 60% mais rápido que a pé',!open);
-        presenteOp(p,i,o,open,buy);
-        buy('Café e pão de queijo',14,()=>{drink(p,20);eat(p,20)},'+20 de fome e +20 de sede',!open);buy('Sorvete',10,()=>{addAnimo(3);eat(p,8)},'+3 de ânimo',!open)}
+      if(GOND[id])caixaPanel(p,i,o,info,id);
       if(id==='pad'){buy('Pão na chapa e café',9,()=>{eat(p,25);drink(p,15)},'+25 de fome e +15 de sede',!open);buy('Bolo pra levar pra casa',30,()=>{S.casa.ref++;addAnimo(2);toast('Bolo na geladeira: +1 refeição e +2 de ânimo.',i)},'+1 refeição em casa',!open)}
       if(id==='acad'){const d=Math.floor(S.t/1440);info.push('Treinar tira o estresse e levanta o ânimo, mas dá fome e sede. Uma vez por dia.');
         buy('Treinar 1h',20,()=>{p.treino=d;p.stress=0;addAnimo(veste(p)==='esporte'?9:5);p.fome=Math.max(0,p.fome-12);p.sede=Math.max(0,p.sede-18);toast(esc(p.name)+' treinou: estresse zerado e +5 de ânimo. Bate uma fome!',i)},p.treino===d?'já treinou hoje':'zera o estresse · +5 de ânimo',!open||p.treino===d)}
@@ -1991,8 +2020,8 @@ function panelFor(id,p,i){
 function openPanel(i,id){(S.tutO||(S.tutO={}))[id]=1;UI.pan[i]={id,sel:0};const P=panelFor(id,S.players[i],i);UI.pan[i].sel=Math.max(0,P.o.findIndex(x=>!x.dis));renderPanels()}
 function renderPanels(){
   [0,1].forEach(i=>{const el=$('pan'+i),u=UI.pan[i];if(!u||S.screen!=='game'||S.ev||!meu(i)){el.hidden=true;el._h='';return}
-    const p=S.players[i],P=panelFor(u.id,p,i);u.sel=Math.min(u.sel,P.o.length-1);
-    el.hidden=false;const html=`${TOUCH?'<button class="pclose" data-x="1" aria-label="Fechar">✕</button>':''}<span class="who">${esc(p.name)}</span><h3>${P.t}</h3>${P.info.map(x=>x.startsWith('<div')?x:`<p>${x}</p>`).join('')}<div class="opts">${P.o.map((x,k)=>`<button data-i="${k}" class="${k===u.sel?'sel':''}" ${x.dis?'disabled':''}><span>${x.l}</span>${x.s?`<small>${x.s}</small>`:''}</button>`).join('')}</div>${TOUCH?'':`<small class="khint">${i?'↑ ↓ escolhe · Enter confirma · Shift sai':'W S escolhe · E confirma · Q sai'}</small>`}`;
+    const p=S.players[i],P=panelFor(u.id,p,i),cx=!!GOND[u.id],vg=x=>cx&&x.startsWith('<div class="vaga"'),inf=a=>a.map(x=>x.startsWith('<div')?x:`<p>${x}</p>`).join('');u.sel=Math.min(u.sel,P.o.length-1);
+    el.classList.toggle('prat',PRAT_RE.test(u.id));el.hidden=false;const html=`${TOUCH?'<button class="pclose" data-x="1" aria-label="Fechar">✕</button>':''}<span class="who">${esc(p.name)}</span><h3>${P.t}</h3>${inf(P.info.filter(x=>!vg(x)))}<div class="opts">${P.o.map((x,k)=>`<button data-i="${k}" class="${k===u.sel?'sel':''}" ${x.dis?'disabled':''}><span>${x.l}</span>${x.s?`<small>${x.s}</small>`:''}</button>`).join('')}</div>${inf(P.info.filter(vg))}${TOUCH?'':`<small class="khint">${i?'↑ ↓ escolhe · Enter confirma · Shift sai':'W S escolhe · E confirma · Q sai'}</small>`}`;
     if(el._h!==html){el._h=html;el.innerHTML=html}  // só redesenha quando algo muda: assim o clique não se perde
   });
 }
@@ -2341,18 +2370,18 @@ function etapa5Draw(now){const E=G.ex;if(!E||!E.neg)return;const N=S.neg;
   S.players.forEach((p,i)=>{const m=E.mk[i],e=p.entrega;m.visible=!!e&&!p.bus;if(!m.visible)return;const T=e.f?e.d:e.c;m.material.color.set(p.look.shirt);m.position.set(wx(T.x),3+Math.sin(now/250)*.25,wz(T.y));m.rotation.y=now/600})}
 
 /* ===================== Etapa 6: casa e vida ===================== */
-// horta no terreno do lado do Seu Zé: plantar, regar todo dia (chuva rega), colher; sem cerca, roubam de noite
+// horta no quintal, colada na casa (lado esquerdo): plantar, regar todo dia (chuva rega), colher; sem cerca, roubam de noite
 const HORTA_P={alface:{n:'Alface',dias:2,r:1,p:4,ic:'🥬',c:'#6fbf4a'},tomate:{n:'Tomate',dias:3,r:2,p:6,ic:'🍅',c:'#e0402a'},mandioca:{n:'Mandioca',dias:4,r:3,p:5,ic:'🌿',c:'#c9a46b'}};
-const HORTA_XY=[[324,378],[352,378],[380,378]];
+const HORTA_XY=[[-66,192],[-38,192],[-10,192]];
 function hortaPanel(p,i,o,info){const H=S.horta,d=Math.floor(S.t/1440);
-  info.push(`Canteiros no terreno ao lado do Seu Zé (ele emprestou). Plantem, reguem <b>todo dia</b> (chuva já rega) e colham: vai tudo pra geladeira.${H.cerca?' Com cerca: ninguém rouba.':' <b class="no">Sem cerca, de noite alguém pode levar o que estiver pronto.</b>'}`);
+  info.push(`Canteiros no quintal, do lado da casa. Plantem, reguem <b>todo dia</b> (chuva já rega) e colham: vai tudo pra geladeira.${H.cerca?' Com cerca: ninguém rouba.':' <b class="no">Sem cerca, de noite alguém pode levar o que estiver pronto.</b>'}`);
   info.push('<div class="extr">'+H.c.map((c,k)=>{if(!c)return `<div><span>${k+1}</span><b>vazio</b><small>dá pra plantar</small></div>`;const P=HORTA_P[c.k],pr=c.g>=P.dias;
     return `<div><span>${k+1}</span><b>${P.ic} ${P.n}</b><small>${pr?'<span class="ok">pronto pra colher</span>':`crescendo: ${c.g} de ${P.dias} dias`}${c.seca?` · <span class="no">sem água ${c.seca} dia</span>`:''}${pr?'':c.reg===d||S.clima.hoje?' · regado hoje':' · <span class="no">precisa regar</span>'}</small></div>`}).join('')+'</div>');
   const vazio=H.c.findIndex(c=>!c);
   Object.entries(HORTA_P).forEach(([k,P])=>o.push({l:`Plantar ${P.n.toLowerCase()} · ${money(P.p)}`,s:vazio<0?'todos os canteiros ocupados':`fica pronto em ${P.dias} dias · rende ${P.r} refeiç${P.r>1?'ões':'ão'}`,dis:vazio<0||S.money<P.p||!!p.busy,
     fn:()=>{S.money-=P.p;H.c[vazio]={k,g:0,seca:0,reg:d};setBusy(p,'horta',15)}}));
   const precisa=H.c.some(c=>c&&c.g<HORTA_P[c.k].dias&&c.reg!==d);
-  o.push({l:'Regar os canteiros (10 min)',s:!H.c.some(Boolean)?'nada plantado':!precisa?'já está tudo regado hoje':'água da torneira do Seu Zé',dis:!precisa||!!p.busy,fn:()=>{H.c.forEach(c=>{if(c)c.reg=d});setBusy(p,'horta',10)}});
+  o.push({l:'Regar os canteiros (10 min)',s:!H.c.some(Boolean)?'nada plantado':!precisa?'já está tudo regado hoje':'água da torneira do quintal',dis:!precisa||!!p.busy,fn:()=>{H.c.forEach(c=>{if(c)c.reg=d});setBusy(p,'horta',10)}});
   const pr=H.c.filter(c=>c&&c.g>=HORTA_P[c.k].dias),n=pr.reduce((a,c)=>a+HORTA_P[c.k].r,0);
   o.push({l:'Colher o que está pronto',s:n?`+${n} refeiç${n>1?'ões':'ão'} na geladeira`:'nada pronto ainda',dis:!n||!!p.busy,fn:()=>{H.c=H.c.map(c=>{if(c&&c.g>=HORTA_P[c.k].dias){S.stats.colheita=(S.stats.colheita||0)+1;return null}return c});S.casa.ref+=n;setBusy(p,'horta',15);
     toast(`${esc(p.name)} colheu a horta: +${n} refeiç${n>1?'ões':'ão'} na geladeira!`,i)}});
@@ -2423,17 +2452,17 @@ function assaltoTick(p,i){const h=hourOf(S.t),H=Math.floor(S.t/60),noite=h>=22||
   if(r.v>=.05&&!p.warn.escuro){p.warn.escuro=1;toast(`${esc(p.name)}: rua ${r.vazia?'vazia e ':''}escura, risco de assalto. Andem juntos, perto de lugar aberto ou de segurança.`,i,true)}
   if(Math.random()>=r.v)return;const v=Math.min(80,Math.max(0,Math.round(S.money*.1)));S.money-=v;addAnimo(-6);S.stats.roubos=(S.stats.roubos||0)+1;
   aviso(`${esc(p.name)} foi assaltado(a) numa rua ${r.vazia?'vazia e ':''}escura: levaram ${money(v)}. À noite é melhor andar acompanhado(a), perto de lugar aberto ou de carro.`,'🥷',true)}
-SPOTS.push({id:'horta',n:'Horta',x:364,y:366},{id:'roupa',n:'Guarda-roupa',x:370,y:130},{id:'radio',get n(){return S.radio?'Rádio (tocando)':'Rádio'},x:168,y:214,need:()=>S.casa.moveis.includes('radio')});
+SPOTS.push({id:'horta',n:'Horta',x:-26,y:238},{id:'roupa',n:'Guarda-roupa',x:370,y:130},{id:'radio',get n(){return S.radio?'Rádio (tocando)':'Rádio'},x:168,y:214,need:()=>S.casa.moveis.includes('radio')});
 // peças 3D: canteiros com plantas que crescem, cerca, convidados da festa e o LED do rádio
 function etapa6Meshes(){const T=THREE,E=G.ex||(G.ex={});
-  bx(318,372,92,48,0,.03,'#8a6a4a',false);
+  bx(-72,186,92,48,0,.03,'#8a6a4a',false);
   E.plantas=HORTA_XY.map(([x,y])=>{bx(x,y,24,36,0,.16,'#5a3a22');const g=new T.Group();g.position.set(wx(x+12),.16,wz(y+18));G.sc.add(g);
     for(let k=0;k<3;k++){const f=new T.Mesh(new T.ConeGeometry(.22,.6,6),mat('#4f9a3a',{flatShading:true}));f.position.set(0,.3,(k-1)*.55);g.add(f)}
     const fr=[];for(let k=0;k<3;k++){const m=new T.Mesh(new T.SphereGeometry(.12,8,6),mat('#e0402a'));m.position.set(.12,.45,(k-1)*.55);g.add(m);fr.push(m)}return {g,fr}});
   const cg=E.cerca=new T.Group();G.sc.add(cg);const prev=G.sc;G.sc=cg;
-  try{for(let x=318;x<=410;x+=10){bx(x,370,2,2,0,.8,'#a07a4a');bx(x,420,2,2,0,.8,'#a07a4a')}for(let y=370;y<=420;y+=10){bx(318,y,2,2,0,.8,'#a07a4a');bx(410,y,2,2,0,.8,'#a07a4a')}
-    [370,420].forEach(y=>{bx(318,y,94,2,.6,.06,'#a07a4a');bx(318,y,94,2,.3,.06,'#a07a4a')});[318,410].forEach(x=>{bx(x,370,2,52,.6,.06,'#a07a4a');bx(x,370,2,52,.3,.06,'#a07a4a')})}finally{G.sc=prev}
-  sign('HORTA','#4f8a3f','#fff',1.1,.3,wx(364),1.1,wz(372)-.05);
+  try{const ma='#a07a4a';for(let x=-72;x<=20;x+=10){bx(x,184,2,2,0,.8,ma);if(x<-40||x>-14)bx(x,234,2,2,0,.8,ma)}for(let y=184;y<=234;y+=10){bx(-72,y,2,2,0,.8,ma);bx(20,y,2,2,0,.8,ma)}
+    [.6,.3].forEach(a=>{bx(-72,184,94,2,a,.06,ma);bx(-72,234,32,2,a,.06,ma);bx(-12,234,34,2,a,.06,ma);[-72,20].forEach(x=>bx(x,184,2,52,a,.06,ma))})}finally{G.sc=prev}
+  sign('HORTA','#4f8a3f','#fff',1.1,.3,wx(-26),1.1,wz(186)-.05);
   const fg=E.festa=new T.Group();G.sc.add(fg);E.conv=[[150,150,VIZ[0].look],[195,178,VIZ[1].look],[245,150,{shirt:'#f2b134',skin:'#c98d62',hair:'#222',sex:'m'}],[120,120,{shirt:'#b04ad0',skin:'#f1c7a0',hair:'#6b3b1e',sex:'f'}]].map(([x,y,L],k)=>{const c=makeChar(L,fg);c.g.position.set(wx(x),.1,wz(y));c.g.rotation.y=k*1.6;return c});
   for(let k=0;k<14;k++){const b=new T.Mesh(new T.SphereGeometry(.16,8,6),mat(['#e8573f','#ffd166','#22988a','#b04ad0'][k%4]));b.position.set(wx(60+k*24),2.1+Math.sin(k)*.15,wz(36));fg.add(b)}
   fg.visible=false}
@@ -2460,9 +2489,8 @@ function datasDia(){const t=S.t,N=S.players.map(p=>esc(p.name));
   if(ehData(t,31,12))aviso('Último dia do ano! À meia-noite tem fogos no céu.','🎆');
   if(ehData(t,1,1)){S.money+=50;addAnimo(10);aviso('Feliz Ano Novo! Ânimo +10 e R$ 50 de presente da vizinhança.','🎆')}
   S.players.forEach((p,i)=>{if(ehAniv(i,t)){S.casa.ref+=2;addAnimo(10);chime();aviso(`Hoje é aniversário de <b>${N[i]}</b>! Bolo na geladeira (+2 refeições) e ânimo +10. Um presente de ${N[1-i]} hoje vale o triplo.`,'🎂')}})}
-function presenteOp(p,i,o,open,buy){const q=S.players[1-i],d=Math.floor(S.t/1440),esp=ehAniv(1-i)||ehData(S.t,24,12)||ehData(S.t,25,12);
-  buy(`Presente pro(a) ${esc(q.name)}`,50,()=>{p.presente=d;const v=esp?15:5;addAnimo(v);aviso(`${esc(p.name)} deu um presente pro(a) ${esc(q.name)}${ehAniv(1-i)?' no aniversário':esp?' de Natal':''}! Ânimo +${v}.`,'🎁')},
-    p.presente===d?'já deu um presente hoje':esp?'hoje é dia especial: ânimo +15':'ânimo +5 (em aniversário ou Natal, +15)',!open||p.presente===d)}
+function presenteDa(p,i){const q=S.players[1-i],esp=ehAniv(1-i)||ehData(S.t,24,12)||ehData(S.t,25,12),v=esp?15:5;p.presente=Math.floor(S.t/1440);addAnimo(v);
+  aviso(`${esc(p.name)} deu um presente pro(a) ${esc(q.name)}${ehAniv(1-i)?' no aniversário':esp?' de Natal':''}! Ânimo +${v}.`,'🎁')}
 
 // feira de domingo: frutas baratas, pastel e caldo de cana
 const feiraAberta=()=>diaSem(S.t)===0&&hourOf(S.t)>=7&&hourOf(S.t)<13;
@@ -2895,7 +2923,7 @@ function nearSpot(p){let best=null,bd=32;for(const s of SPOTS){if(s.kit&&p.turno
   return best}
 const DOOR=[200,242,50,8],SOLID_C=[...SOLID,DOOR];
 const hitR=(x,y,r,[a,b,w,h])=>{const cx=Math.max(a,Math.min(x,a+w)),cy=Math.max(b,Math.min(y,b+h));return (x-cx)**2+(y-cy)**2<r*r};
-function collide(x,y,r,p){if(x<r||y<r||x>W-r||y>H-r)return true;
+function collide(x,y,r,p){if(x<XMIN+r||y<r||x>W-r||y>H-r)return true;
   if(p&&p.turno?.k!=='b'&&p.y>KEKO_GATE[1]+KEKO_GATE[3]-2&&hitR(x,y,r,KEKO_GATE))return true;if(p&&p.turno?.k!=='p'&&p.y<PIZZ_GATE[1]+2&&hitR(x,y,r,PIZZ_GATE))return true;for(const q of (S.porta&&!S.porta.aberta?SOLID_C:SOLID))if(hitR(x,y,r,q))return true;
   // lojas: paredes com porta; fora do horário a porta fica trancada pra quem está do lado de fora
   for(const l of LOJAS){const [a,b,w,h]=l.r;if(x<a-r||x>a+w+r||y<b-r||y>b+h+r)continue;
@@ -2971,6 +2999,7 @@ function update(dt){
   S.players.forEach((p,i)=>{
     if(i===1&&NET.role==='host'){const fr=!(p.busy||UI.pan[1]||p.bus);if(fr&&!NET.gfr)NET.gep=(NET.gep||0)+1;NET.gfr=fr}  // "época": o PC mexeu no J2 (ônibus, trabalho...)
     if(i===(remoto()?NET.me:0)&&p.busy&&LEVANTA.has(p.busy.k)&&!UI.pan[i]&&Math.hypot(JOY.x,JOY.y)>.5){finish(p,i,true);hud(true)}
+    cestaTick(p,i);if(i===(remoto()?NET.me:0)&&andaFecha(i)){UI.pan[i]=null;renderPanels()}
     if(p.busy||UI.pan[i]||p.bus)return;
     // online: o Jogador 2 manda a própria posição; o PC só aceita (e suaviza) em vez de esperar as teclas
     if(i===1&&NET.role==='host'&&NET.on&&NET.gpos&&performance.now()-NET.gpos.t<2000){if(NET.gpos.e!==(NET.gep||0))return;const g=NET.gpos,d=Math.hypot(g.x-p.x,g.y-p.y);
@@ -3066,6 +3095,17 @@ const LCOR={mercado:{piso:'#e9e4da',par:'#f2efe8',balc:'#e2574c'},lanch:{piso:'#
   acad:{piso:'#3a3f48',par:'#5a6270',balc:'#e8573f'},shop:{piso:'#f4eef8',par:'#efe4f5',balc:'#8e63b0'},escola:{piso:'#e6dcc6',par:'#b8d39a',balc:'#7a4e36'},escr:{piso:'#d9dde3',par:'#7fa7c9',balc:'#3c5a7a'}};
 const STAFF_LOOK=[{shirt:'#2f6ea8',skin:'#e0b08a',hair:'#3a2a1a',sex:'f'},{shirt:'#22988a',skin:'#8a5a3c',hair:'#111',sex:'m'},{shirt:'#e8573f',skin:'#f1c7a0',hair:'#b0412a',sex:'f'},
   {shirt:'#f2b134',skin:'#c98d62',hair:'#222',sex:'m'},{shirt:'#b04ad0',skin:'#b98058',hair:'#1c1410',sex:'f'},{shirt:'#4f6d8f',skin:'#e0b08a',hair:'#6b4a2a',sex:'m'}];
+// desenha as prateleiras de GOND: móvel, produtos coloridos e a placa de cada parte
+function pratMeshes(l,BS,B){const T=THREE,ball=(x,v,h,r,c,sx=1)=>{const m=new T.Mesh(new T.SphereGeometry(r,10,8),mat(c));m.scale.x=sx;m.position.set(wx(x),h,wz(l.yv(v)));G.sc.add(m)};
+  GOND[l.k].forEach(s=>{const x0=s.x-s.w/2,q=(dx,w,a=0,b=s.d)=>l.rv(x0+dx,s.v+a,w,s.v+b),fila=(n,h0,h,cs,a=-1,b=s.d+1)=>{const w=(s.w-4)/n;for(let k=0;k<n;k++)B(q(2+k*w,w-2,a,b),h0,h,cs[k%cs.length],false)};
+    if(s.k==='roupa'){B(q(0,s.w),0,.08,'#7a6a86');BS(q(0,s.w),1.25,.05,'#9aa3ad');fila(9,.4,.8,['#e8573f','#22988a','#f2b134','#b04ad0','#4f6d8f'],1,s.d-1)}
+    else if(s.k==='bike'){BS(q(0,s.w),0,.12,'#d8d2c8');[-13,13].forEach((dx,k)=>{const g=new T.Group(),c=mat(k?'#2f6ea8':'#e8573f');[-.33,.33].forEach(a=>{const r=new T.Mesh(new T.TorusGeometry(.24,.035,6,18),mat('#1b1c1f'));r.position.set(a,.24,0);g.add(r)});
+      [[.5,.05,0,.42,0],[.05,.3,-.12,.4,.3],[.05,.36,.27,.42,-.3]].forEach(([w,h,x,y,rz])=>{const m=new T.Mesh(new T.BoxGeometry(w,h,.05),c);m.position.set(x,y,0);m.rotation.z=rz;g.add(m)});g.position.set(wx(s.x+dx),.12,wz(l.yv(s.v+s.d/2)));G.sc.add(g)})}
+    else if(s.k==='horti'){BS(q(0,s.w),0,.55,'#8a5a3c');['#e0402a','#6fbf4a','#f2b134','#e8893a','#7cc36a','#b04a6a'].forEach((c,k)=>{for(let j=0;j<2;j++)ball(x0+7+k*(s.w-14)/5,s.v+3+j*5,.62,.17,c)})}
+    else if(s.k==='pao'){BS(q(0,s.w),0,.75,'#a0663a');for(let k=0;k<5;k++)ball(x0+7+k*(s.w-14)/4,s.v+5,.83,.13,'#d9a05a',1.5)}
+    else if(s.k==='cong'||s.k==='beb'){BS(q(0,s.w),0,1.25,'#cfe6f7');fila(6,.2,.35,s.k==='cong'?['#ffffff','#3f8fc4','#e8573f']:['#22988a','#bfe6ff','#f2b134']);fila(6,.75,.35,s.k==='cong'?['#e8573f','#ffffff']:['#bfe6ff','#e8573f','#7cc36a'])}
+    else{BS(q(0,s.w),0,1.05,'#d8d2c8');const cs=s.k==='farm'?['#ffffff','#2f9a6a','#e8573f']:s.k==='util'?['#4f6d8f','#ffd166','#1b1c1f']:s.k==='pres'?['#e8573f','#ffd166','#b04ad0','#22988a']:['#d9a05a','#f4b6c8','#fff3e0'];fila(5,.3,.25,cs);fila(5,1.05,.22,cs,2,s.d-2)}
+    sign(s.n.toUpperCase(),s.cor,'#fff',Math.min(s.w/U-.1,2.5),.36,wx(s.x),1.72,wz(l.yv(s.v+s.d/2)))})}
 function lojaBuild(l){
   if(!l.on())return;const T=THREE,real=G.sc,inner=new T.Group(),people=new T.Group();inner.visible=false;inner.add(people);
   const V={inner,people,doorA:0,anim:[],seeIn:undefined};(G.loja||(G.loja={}))[l.k]=V;
@@ -3105,12 +3145,10 @@ function lojaBuild(l){
     const L=STAFF_LOOK,ki=LOJAS.indexOf(l);
     pessoa(VT[l.tipo]?.staff?{...L[ki%6],shirt:VT[l.tipo].staff}:L[ki%6],l.att.x,l.cv+28,balc);
     switch(l.tipo){
-      case 'mercado':{for(const v of [96,134,168]){BS(rv(xl+26,v,xr-xl-52,v+12),0,1.15,'#d8d2c8');
-          ['#e2574c','#f2b134','#22988a','#4f6d8f','#b04ad0','#7cc36a'].forEach((c,k)=>{const x=xl+30+k*((xr-xl-60)/6);B(rv(x,v-1,(xr-xl-60)/6-4,v+13),.35,.22,c,false);B(rv(x,v-1,(xr-xl-60)/6-4,v+13),.8,.22,['#ffd166','#e8573f','#bfe6ff'][k%3],false)})}
-        BS(rv(xl+4,40,22,80),0,.9,'#cfe6f7');pessoa(L[(ki+1)%6],xl+30,120,anda(xl+30,120,xr-40,120));
+      case 'mercado':{pratMeshes(l,BS,B);pessoa(L[(ki+1)%6],xl+30,148,anda(xl+30,148,xr-40,148));
         // segundo caixa com operadora, cliente com carrinho e segurança na porta
-        BS(rv(xl+34,56,46,68),0,.9,C.balc);B(rv(xl+32,55,50,69),.9,.06,'#efe9df');pessoa(L[(ki+4)%6],xl+57,82,balc);
-        pessoa(L[(ki+5)%6],xl+84,86,anda(xl+84,86,xr-40,86));
+        BS(rv(xl+34,54,46,66),0,.9,C.balc);B(rv(xl+32,53,50,67),.9,.06,'#efe9df');pessoa(L[(ki+4)%6],xl+57,82,balc);
+        pessoa(L[(ki+5)%6],xl+84,90,anda(xl+84,90,xr-40,90));
         {const sg=pessoa({shirt:'#1b1c1f',skin:'#8a5a3c',hair:'#111',sex:'m'},X0+38,14,(c,t,x,y,f)=>{c.g.rotation.y=f+Math.sin(t*.45)*.7;c.armL.rotation.x=c.armR.rotation.x=-.25});
          const cap=new T.Mesh(new T.CylinderGeometry(.27,.27,.12,12),mat('#1b1c1f'));cap.position.y=1.62;sg.g.add(cap);
          const s2=sign('SEGURANÇA','#1b1c1f','#ffd166',1.3,.26,wx(X0+38),2.35,wz(yv(14)));inner.remove(s2);people.add(s2)}
@@ -3127,9 +3165,9 @@ function lojaBuild(l){
       case 'acad':{[[xl+30],[xl+80]].forEach(([x])=>{BS(rv(x-14,D-50,28,D-10),0,.25,'#1b1c1f');B(rv(x-14,D-14,28,D-10),0,1.2,'#3a3f48')});
           BS(rv(xr-24,60,16,D-20),0,1.0,'#2a2d33');for(let k=0;k<4;k++)B(rv(xr-30,70+k*14,28,74+k*14),.5,.12,'#9aa3ad');
           pessoa(L[(ki+3)%6],xl+30,D-30,corre,l.ry+Math.PI);pessoa(L[(ki+1)%6],xr-44,96,anda(xr-44,96,xr-44,D-12));break}
-      case 'shop':{for(const v of [78,110]){B(sol(rv(xl+20,v-3,xr-xl-40,v+6)),1.25,.05,'#9aa3ad');for(let x=xl+24;x<xr-24;x+=14)B(rv(x,v-3,10,v+6),.45,.75,['#e8573f','#22988a','#f2b134','#b04ad0','#4f6d8f'][(x/14|0)%5],false)}
+      case 'shop':{pratMeshes(l,BS,B);
           B(rv(xl+10,40,16,56),0,.12,'#d9d2c3');{const m=new T.Mesh(new T.CylinderGeometry(.14,.2,1.4,10),mat('#f4e3c1'));m.position.set(wx(xl+18),.8,wz(yv(48)));inner.add(m)}
-          pessoa(L[(ki+1)%6],xl+24,94,anda(xl+24,94,xr-30,94));pessoa(L[(ki+3)%6],xr-40,60,anda(xr-40,60,xl+44,60));break}
+          pessoa(L[(ki+1)%6],xl+24,100,anda(xl+24,100,xr-30,100));pessoa(L[(ki+3)%6],xr-22,96,anda(xr-22,96,xr-22,62));break}
       case 'escola':{B(rv(xl+20,D-4,xr-xl-40,D-1),.6,1.1,'#24533a');B(rv(xl+20,D-4,xr-xl-40,D-1),.6,.06,'#8a5a3c');
           for(const x of [xl+16,xl+44,xr-60,xr-32])BS(rv(x,98,20,110),0,.55,'#c9a06b');
           pessoa(L[(ki+1)%6],xl+40,D-20,anda(xl+40,D-20,xr-40,D-20));pessoa(L[(ki+3)%6],xl+26,92,senta,l.ry+Math.PI);pessoa(L[(ki+5)%6],xr-50,92,senta,l.ry+Math.PI);break}
@@ -3492,7 +3530,7 @@ function build0(){
    G.sc.add(g);G.bus=g;G.busGlass=gl}
   });
   // chuva
-  {const N=3800,pos=new Float32Array(N*3);for(let k=0;k<N;k++){pos[k*3]=-27+Math.random()*(W/U+6);pos[k*3+1]=Math.random()*14;pos[k*3+2]=-18+Math.random()*42}
+  {const N=3800,pos=new Float32Array(N*3);for(let k=0;k<N;k++){pos[k*3]=-32+Math.random()*(W/U+11);pos[k*3+1]=Math.random()*14;pos[k*3+2]=-18+Math.random()*42}
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
    G.rain=new T.Points(geo,new T.PointsMaterial({color:'#d6e6ff',size:.09,transparent:true,opacity:.75,depthWrite:false}));G.rain.visible=false;G.sc.add(G.rain)}
   G.skyRain=new T.Color('#7d8a96');
@@ -3681,7 +3719,7 @@ function camFor(V,focus,vw,vh,dt){
   V.cam.aspect=asp;V.cam.updateProjectionMatrix();
   // celular com um boneco só: câmera bem mais perto
   const near=TOUCH&&focus.length===1,want=near?clamp(Math.max(5.8/(.728*asp),6*1.3,23)*(VIEW.zoom||1),9,48):clamp(Math.max(((x1-x0)/U+9)/(.728*asp),((VY(y1)-VY(y0))/U+6)*1.3),focus.length>1?14:19,56);
-  const tx=clamp(wx((x0+x1)/2),-21,W/U-27),tz=clamp((wz(y0)+wz(y1))/2,-12,17)+.6;
+  const tx=clamp(wx((x0+x1)/2),-26,W/U-27),tz=clamp((wz(y0)+wz(y1))/2,-12,17)+.6;
   if(!V.t){V.t=new THREE.Vector3(tx,0,tz);V.d=want}
   const k=1-Math.exp(-dt*(near?6:3.5));V.t.x+=(tx-V.t.x)*k;V.t.z+=(tz-V.t.z)*k;V.d+=(want-V.d)*k;
   const A=.98;V.cam.position.set(V.t.x,Math.sin(A)*V.d,V.t.z+Math.cos(A)*V.d);V.cam.lookAt(V.t);
@@ -3861,7 +3899,7 @@ const TIPS={gel:'Geladeira: guarda as refeições prontas. Comer em casa é o je
   cama:'Cama: dormir recupera a energia ⚡. Dormindo, fome e sede caem pela metade.',contas:'Quadro de contas: paguem o aluguel até o vencimento, senão é despejo. Aqui também dá pra subir de fase de vida.',
   limp:'Vassoura: casa limpa agrada as visitas e evita alergia de pó.',sofa:'Sofá: um tempo juntos mantém o ânimo e a relação.',porta:'Porta: por fora só abre com a chave. Peguem a chave no chaveiro antes de sair.',
   chave:'Chaveiro: quem leva a chave consegue entrar sozinho em casa.',pet:'Pote do pet: deem ração e brinquem todo dia. Pet feliz deixa a casa mais feliz.',berco:'Berço: bebê precisa de cuidado todo dia.',
-  mercado:'Mercado: comida, água, ingredientes e as primeiras vagas. Quem trabalha aqui joga o mini-jogo da prateleira.',shop:'Shopping: guarda-chuva que não quebra e lanches. Abre às 10h.',
+  mercado:'Mercado: peguem os produtos nas prateleiras e paguem aqui no caixa. Aqui também tem as primeiras vagas. Quem trabalha aqui joga o mini-jogo da prateleira.',shop:'Shopping: roupas, bicicleta, presentes e lanches nas prateleiras; pague aqui no caixa. Abre às 10h.',
   escola:'Escola de cursos: cursos pagos com certificado, que liberam vagas melhores.',rodov:'Fim da rua: aqui vocês mudam de cidade quando chegarem à próxima fase de vida.',
   bus:'Ponto de ônibus: espere o ônibus parar e entre (R$ 5). Lá dentro, escolha onde descer em poucos segundos, senão ele vai embora sem você.',
   chefe:'Patrão: fale com ele pra pegar a tarefa do dia, pedir aumento ou promoção.',hamb:'Keko Burguer: aqui o trabalho é na cozinha de verdade. Preparem os pedidos e entreguem pro motoboy.',pizz:'Keko Pizzas: cozinha de verdade, das 15h às 23h.',banca:'Banca de jornal: raspadinha (prêmio raro, na média perde dinheiro) e revistas.',feira:'Feira de domingo: das 7h às 13h, fruta barata, pastel e caldo de cana.',bola:'Campinho: pelada com os vizinhos no sábado e no domingo. Anima e faz amizade.',hospital:'Hospital: quem se machuca ou passa mal vem pra cá. Doente? A consulta é grátis.',horta:'Horta: plantem, reguem todo dia e colham refeições de graça. Sem cerca, de noite podem roubar.',roupa:'Guarda-roupa: troque de roupa. Social ajuda na entrevista, esportiva anima mais, casaco protege do frio.',radio:'Rádio: ligado, com alguém em casa, o ânimo sobe devagar.',neg:'Ponto comercial: depois de alguém ser gerente na Keko, dá pra abrir a Lanchonete da Dupla aqui e receber lucro todo dia.'};
@@ -4030,7 +4068,7 @@ function hud(force){
     if(S.tut!=null){while(S.tut<TUT.length&&TUT[S.tut].ok())S.tut++;if(S.t>=4*1440)S.tut=TUT.length}}
   dicaTick();resumoTick();
   netHud();document.body.classList.toggle('guest',NET.role==='guest');
-  const padOn=TOUCH&&S.screen==='game'&&!S.ev&&!UI.pan[remoto()?NET.me:0]&&$('mmenu').hidden;if(!padOn&&JOY.id!=null)joyReset();$('tpad').hidden=!padOn;
+  const padOn=TOUCH&&S.screen==='game'&&!S.ev&&(!UI.pan[remoto()?NET.me:0]||PRAT_RE.test(UI.pan[remoto()?NET.me:0].id))&&$('mmenu').hidden;if(!padOn&&JOY.id!=null)joyReset();$('tpad').hidden=!padOn;
   $('help').hidden=NET.on;
   // HUD dos cantos (PC e celular)
   {const on=S.screen==='game';$('hcL').hidden=$('hcR').hidden=!on;

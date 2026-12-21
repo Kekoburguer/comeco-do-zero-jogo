@@ -158,6 +158,9 @@ body.mob .kit{top:62px;width:156px;font-size:10.5px;line-height:1.25;padding:4px
 body.mob .panel{left:8px!important;right:8px!important;width:auto;bottom:calc(8px + env(safe-area-inset-bottom));max-height:60%;font-size:17px;padding:14px;z-index:7}
 body.mob .panel h3{font-size:25px}body.mob .panel .who{font-size:14px}
 body.mob .panel .opts{gap:8px}body.mob .panel .opts button{min-height:58px;font-size:18px;padding:10px 14px;border-radius:14px}body.mob .panel .opts button small{font-size:14px}
+body.mob .panel.prat{left:max(6px,env(safe-area-inset-left))!important;right:auto!important;width:min(42%,300px);top:62px;bottom:auto;max-height:calc(100% - 166px);font-size:12.5px;padding:7px 9px;border-width:2px;border-radius:12px}
+body.mob .panel.prat .who{display:none}body.mob .panel.prat h3{font-size:16px;margin:0}body.mob .panel.prat p{margin:2px 0}body.mob .panel.prat .pclose{min-height:32px;width:34px;font-size:15px;margin:-3px -4px 0 6px}
+body.mob .panel.prat .opts{gap:4px;margin-top:4px}body.mob .panel.prat .opts button{min-height:40px;font-size:13.5px;padding:3px 9px;border-radius:9px}body.mob .panel.prat .opts button small{font-size:11px}
 body.mob #ev{align-items:end;padding:8px}body.mob .evbox{max-height:86%;font-size:17px}body.mob .evbox .opts button{min-height:56px;font-size:18px}
 body.mob #over{z-index:31}
 /* celular deitado: interface ~40% menor, sem caixas de fundo, encostada nos cantos */
