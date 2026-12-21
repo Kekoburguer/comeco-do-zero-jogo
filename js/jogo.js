@@ -4,6 +4,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ===== RITMO DO JOGO: é só mudar os números aqui ===== */
 const RITMO={
   minutosPorSegundo:2.4,  // minutos do relógio do jogo a cada segundo real, na velocidade 1x. 2.4 = metade da velocidade de antes (1 hora do jogo ≈ 25 s reais; era 4.8 ≈ 12 s)
+  diaRapido:1.4,        // das 6h às 20h o relógio anda 1.4x mais rápido (1 hora ≈ 18 s reais). Só o relógio: fome, sede, energia, sono, banho, faxina e entregas duram o mesmo tempo real de antes
   noiteLenta:.6,        // das 20h às 6h o relógio anda nesse ritmo (0.6 = 40% mais devagar), pra dar tempo de voltar pra casa e deitar
   sonoRapido:3,         // quando TODOS estão dormindo, o relógio anda 3x mais rápido (a noite de sono passa logo)
   fomePorHora:1.2,      // quanto a fome cai por hora do jogo (100 → 0 em ~83 h do jogo ≈ 17 min reais; antes 1.8 ≈ 9 min)
@@ -164,7 +165,11 @@ const CUT={t:0,line:0,lt:0,leave:0,shown:'',skip:[0,0]};
 
 const hourOf=t=>(t%1440)/60, dayOf=t=>Math.floor(t/1440)+1;
 // ritmo do relógio agora: cozinha 4x mais devagar; todos dormindo, mais rápido; de noite, mais devagar
-function clockK(){const ps=S.players||[];if(ps.some(p=>p.turno?.in))return .25;
+const clockK=()=>clockB()*diaK();
+// só de dia, com ninguém na cozinha e sem todos dormindo: relógio mais rápido (o resto do jogo segue o ritmo de clockB)
+function diaK(){const ps=S.players||[];if(ps.some(p=>p.turno?.in)||(ps.length&&ps.every(p=>p.busy?.k==='sono')))return 1;
+  const h=hourOf(S.t);return h>=6&&h<20?RITMO.diaRapido:1}
+function clockB(){const ps=S.players||[];if(ps.some(p=>p.turno?.in))return .25;
   if(ps.length&&ps.every(p=>p.busy?.k==='sono'))return RITMO.sonoRapido;
   const h=hourOf(S.t);return h>=20||h<6?RITMO.noiteLenta:1}
 const clock=t=>{const m=Math.floor(t%1440);return `Dia ${dayOf(t)}, ${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`};
@@ -757,7 +762,9 @@ function MYc(v){const a=280,va=296,b=330,vb=416;return a+(v-va)*(b-a)/(vb-va)}
 // cruzamentos: o da rua de cima (x 440-490) e duas faixas de pedestre no meio da avenida; off = defasagem do semáforo
 const CRUZ=[{x:465,x0:408,x1:522,rua:1,off:0},{x:1105,x0:1090,x1:1120,off:17},{x:1690,x0:1675,x1:1705,off:33}];
 const SEM_CICLO=50; // minutos do jogo: verde 30, amarelo 6, vermelho 14 (pra quem anda na avenida)
-const semaforo=c=>{const t=(((S.t||0)+c.off)%SEM_CICLO+SEM_CICLO)%SEM_CICLO;return t<30?'g':t<36?'y':'r'};
+// tempo do semáforo: desconta o relógio rápido do dia, pra o sinal abrir e fechar no mesmo ritmo de antes
+const tSem=t=>{const K=RITMO.diaRapido,m=t%1440,D=840/K;return Math.floor(t/1440)*(600+D)+(m<360?m:m<1200?360+(m-360)/K:m-840+D)};
+const semaforo=c=>{const t=((tSem(S.t||0)+c.off)%SEM_CICLO+SEM_CICLO)%SEM_CICLO;return t<30?'g':t<36?'y':'r'};
 const naFaixaPed=p=>p.y>279&&p.y<331&&CRUZ.some(c=>p.x>c.x0-6&&p.x<c.x1+6&&(!c.rua||p.x<c.x0+30||p.x>c.x1-30));
 // quanto um veículo (centro x, sentido, comprimento) pode andar sem furar o sinal nem atropelar quem está na faixa de pedestre
 function vehLimit(x,dir,v,len){
@@ -2974,7 +2981,10 @@ function update(dt){
     if(i===0&&(JOY.x||JOY.y)){dx=JOY.x;dy=JOY.y;mag=Math.hypot(dx,dy)}
     if(dx||dy)stepMove(p,dx,dy,mag,dt);
   });
-  const dm=dt*MPS*S.speed*clockK();S.t+=dm;
+  // dm = minutos no ritmo antigo (gasta fome, sono, sujeira...); o relógio anda dm + extra. O que tem duração é empurrado pelo extra, pra durar o mesmo tempo real
+  const dm=dt*MPS*S.speed*clockB(),extra=dm*(diaK()-1);S.t+=dm+extra;
+  if(extra){S.players.forEach(p=>{const b=p.busy;if(b&&b.k!=='work'&&b.k!=='aula'){b.t0+=extra;b.t1+=extra}if(p.entrega)p.entrega.ate+=extra});
+    if(S.festa&&S.festa.ate>S.t-extra)S.festa.ate+=extra}
   kitTick(dt);poTick(dm);npcTick(dt);busTick(dt);carSim(dt);petLife(dm);moneyLog();
   S.players.forEach((p,i)=>{
     if(p.turno){const R=KIT[p.turno.k],j=JOBS[p.turno.j],inside=inRect(p,R.rect);
@@ -4075,5 +4085,5 @@ function start(d){
 }
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
-window.__game={get S(){return S},LOB,G,UI,update,draw,kitAct,choose,openPanel,panelFor,openEv,chooseEv,cutAdvance,BUSES,NPCS,hud,endShift,finish,newDay,startShift,startWork,treSkip,clockK,vivaSemana,vivaDia,roubRisco,KSPOTS,SOLID,LOJAS,DECOR,HOSP,PLACES,SPOTS,STOPS};
+window.__game={get S(){return S},LOB,G,UI,update,draw,kitAct,choose,openPanel,panelFor,openEv,chooseEv,cutAdvance,BUSES,NPCS,hud,endShift,finish,newDay,startShift,startWork,treSkip,clockK,semaforo,vivaSemana,vivaDia,roubRisco,KSPOTS,SOLID,LOJAS,DECOR,HOSP,PLACES,SPOTS,STOPS};
 }
