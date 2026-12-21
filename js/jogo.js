@@ -4,8 +4,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ===== RITMO DO JOGO: é só mudar os números aqui ===== */
 const RITMO={
   minutosPorSegundo:2.4,  // minutos do relógio do jogo a cada segundo real, na velocidade 1x. 2.4 = metade da velocidade de antes (1 hora do jogo ≈ 25 s reais; era 4.8 ≈ 12 s)
-  diaRapido:1.923,      // das 6h às 20h o relógio anda 1.923x mais rápido (1 hora ≈ 13 s reais; conta: 25 ÷ segundos desejados). Só o relógio: fome, sede, energia, sono, banho, faxina e entregas duram o mesmo tempo real de antes
-  noiteLenta:.6,        // das 20h às 6h o relógio anda nesse ritmo (0.6 = 40% mais devagar), pra dar tempo de voltar pra casa e deitar
+  diaRapido:1.923,      // o relógio anda 1.923x mais rápido (1 hora ≈ 13 s reais, de dia e de noite; conta: 25 ÷ segundos desejados). Só o relógio: fome, sede, energia, sono, banho, faxina e entregas duram o mesmo tempo real de antes
+  noiteLenta:.6,        // das 20h às 6h, fome, sono e atividades seguem nesse ritmo (0.6 = 40% mais devagar). O relógio não: ele anda igual ao do dia
   sonoRapido:3,         // quando TODOS estão dormindo, o relógio anda 3x mais rápido (a noite de sono passa logo)
   fomePorHora:1.2,      // quanto a fome cai por hora do jogo (100 → 0 em ~83 h do jogo ≈ 17 min reais; antes 1.8 ≈ 9 min)
   sedePorHora:1.8,      // quanto a sede cai por hora do jogo (100 → 0 em ~55 h do jogo ≈ 11 min reais; antes 2.7 ≈ 6 min)
@@ -172,11 +172,11 @@ const UI={pan:[null,null],toasts:[],keys:new Set(),hudT:0,npc:[null,null]};
 const CUT={t:0,line:0,lt:0,leave:0,shown:'',skip:[0,0]};
 
 const hourOf=t=>(t%1440)/60, dayOf=t=>Math.floor(t/1440)+1;
-// ritmo do relógio agora: cozinha 4x mais devagar; todos dormindo, mais rápido; de noite, mais devagar
+// ritmo do relógio agora: cozinha 4x mais devagar; todos dormindo, mais rápido; no resto, igual de dia e de noite
 const clockK=()=>clockB()*diaK();
-// só de dia, com ninguém na cozinha e sem todos dormindo: relógio mais rápido (o resto do jogo segue o ritmo de clockB)
+// ninguém na cozinha e sem todos dormindo: relógio mais rápido (o resto do jogo segue o ritmo de clockB)
 function diaK(){const ps=S.players||[];if(ps.some(p=>p.turno?.in)||(ps.length&&ps.every(p=>p.busy?.k==='sono')))return 1;
-  const h=hourOf(S.t);return h>=6&&h<20?RITMO.diaRapido:1}
+  const h=hourOf(S.t);return h>=6&&h<20?RITMO.diaRapido:RITMO.diaRapido/RITMO.noiteLenta}
 function clockB(){const ps=S.players||[];if(ps.some(p=>p.turno?.in))return .25;
   if(ps.length&&ps.every(p=>p.busy?.k==='sono'))return RITMO.sonoRapido;
   const h=hourOf(S.t);return h>=20||h<6?RITMO.noiteLenta:1}
@@ -770,8 +770,8 @@ function MYc(v){const a=280,va=296,b=330,vb=416;return a+(v-va)*(b-a)/(vb-va)}
 // cruzamentos: o da rua de cima (x 440-490) e duas faixas de pedestre no meio da avenida; off = defasagem do semáforo
 const CRUZ=[{x:465,x0:408,x1:522,rua:1,off:0},{x:1105,x0:1090,x1:1120,off:17},{x:1690,x0:1675,x1:1705,off:33}];
 const SEM_CICLO=50; // minutos do jogo: verde 30, amarelo 6, vermelho 14 (pra quem anda na avenida)
-// tempo do semáforo: desconta o relógio rápido do dia, pra o sinal abrir e fechar no mesmo ritmo de antes
-const tSem=t=>{const K=RITMO.diaRapido,m=t%1440,D=840/K;return Math.floor(t/1440)*(600+D)+(m<360?m:m<1200?360+(m-360)/K:m-840+D)};
+// tempo do semáforo: desconta o relógio rápido, pra o sinal abrir e fechar no mesmo ritmo de antes
+const tSem=t=>{const K=RITMO.diaRapido,N=K/RITMO.noiteLenta,m=t%1440,D=840/K;return Math.floor(t/1440)*(600/N+D)+(m<360?m/N:m<1200?360/N+(m-360)/K:(m-840)/N+D)};
 const semaforo=c=>{const t=((tSem(S.t||0)+c.off)%SEM_CICLO+SEM_CICLO)%SEM_CICLO;return t<30?'g':t<36?'y':'r'};
 const naFaixaPed=p=>p.y>279&&p.y<331&&CRUZ.some(c=>p.x>c.x0-6&&p.x<c.x1+6&&(!c.rua||p.x<c.x0+30||p.x>c.x1-30));
 // quanto um veículo (centro x, sentido, comprimento) pode andar sem furar o sinal nem atropelar quem está na faixa de pedestre
@@ -2450,7 +2450,7 @@ function assaltoTick(p,i){const h=hourOf(S.t),H=Math.floor(S.t/60),noite=h>=22||
   if(!(noite||cedo)||p.bus||p.busy||!naRua(p)||veic(p)==='carro'||p.assH===H)return;p.assH=H;
   const r=roubRisco(p,i);p.rr=Math.round(r.v*1000)/10;
   if(r.v>=.05&&!p.warn.escuro){p.warn.escuro=1;toast(`${esc(p.name)}: rua ${r.vazia?'vazia e ':''}escura, risco de assalto. Andem juntos, perto de lugar aberto ou de segurança.`,i,true)}
-  if(Math.random()>=r.v)return;const v=Math.min(80,Math.max(0,Math.round(S.money*.1)));S.money-=v;addAnimo(-6);S.stats.roubos=(S.stats.roubos||0)+1;
+  if(Math.random()>=r.v/diaK())return;const v=Math.min(80,Math.max(0,Math.round(S.money*.1)));S.money-=v;addAnimo(-6);S.stats.roubos=(S.stats.roubos||0)+1;
   aviso(`${esc(p.name)} foi assaltado(a) numa rua ${r.vazia?'vazia e ':''}escura: levaram ${money(v)}. À noite é melhor andar acompanhado(a), perto de lugar aberto ou de carro.`,'🥷',true)}
 SPOTS.push({id:'horta',n:'Horta',x:-26,y:238},{id:'roupa',n:'Guarda-roupa',x:370,y:130},{id:'radio',get n(){return S.radio?'Rádio (tocando)':'Rádio'},x:168,y:214,need:()=>S.casa.moveis.includes('radio')});
 // peças 3D: canteiros com plantas que crescem, cerca, convidados da festa e o LED do rádio
@@ -3013,7 +3013,7 @@ function update(dt){
   // dm = minutos no ritmo antigo (gasta fome, sono, sujeira...); o relógio anda dm + extra. O que tem duração é empurrado pelo extra, pra durar o mesmo tempo real
   const dm=dt*MPS*S.speed*clockB(),extra=dm*(diaK()-1);S.t+=dm+extra;
   if(extra){S.players.forEach(p=>{const b=p.busy;if(b&&b.k!=='work'&&b.k!=='aula'){b.t0+=extra;b.t1+=extra}if(p.entrega)p.entrega.ate+=extra});
-    if(S.festa&&S.festa.ate>S.t-extra)S.festa.ate+=extra}
+    [S.festa,S.vis,S.resumo].forEach(o=>{if(o&&o.ate>S.t-extra)o.ate+=extra})}
   kitTick(dt);poTick(dm);npcTick(dt);busTick(dt);carSim(dt);petLife(dm);moneyLog();
   S.players.forEach((p,i)=>{
     if(p.turno){const R=KIT[p.turno.k],j=JOBS[p.turno.j],inside=inRect(p,R.rect);
