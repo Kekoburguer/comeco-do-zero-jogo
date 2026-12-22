@@ -2075,26 +2075,26 @@ function panelFor(id,p,i){
       }
     }
   }
-  o.push({l:'Sair',s:'',fn:()=>{UI.pan[i]=null}});
+  if(id!=='cel'||UI.pan[i]?.pg==='home')o.push({l:'Sair',s:'',fn:()=>{UI.pan[i]=null}});
   return {t,info,o};
 }
-function openPanel(i,id){(S.tutO||(S.tutO={}))[id]=1;UI.pan[i]={id,sel:0};const P=panelFor(id,S.players[i],i);UI.pan[i].sel=Math.max(0,P.o.findIndex(x=>!x.dis));renderPanels()}
+function openPanel(i,id){(S.tutO||(S.tutO={}))[id]=1;UI.pan[i]={id,sel:0};if(id==='cel'&&performance.now()-(UI.celT?.[i]||-1e9)<20000)UI.pan[i].pg='home';const P=panelFor(id,S.players[i],i);UI.pan[i].sel=Math.max(0,P.o.findIndex(x=>!x.dis));renderPanels()}
 function renderPanels(){
-  [0,1].forEach(i=>{const el=$('pan'+i),u=UI.pan[i];if(!u||S.screen!=='game'||S.ev||!meu(i)){el.hidden=true;el._h='';return}
+  [0,1].forEach(i=>{const el=$('pan'+i),u=UI.pan[i];if(celPaint(i,el,u))return;if(!u||S.screen!=='game'||S.ev||!meu(i)){el.hidden=true;el._h='';return}
     const p=S.players[i],P=panelFor(u.id,p,i),cx=!!GOND[u.id],vg=x=>cx&&x.startsWith('<div class="vaga"'),inf=a=>a.map(x=>x.startsWith('<div')?x:`<p>${x}</p>`).join('');u.sel=Math.min(u.sel,P.o.length-1);
     el.classList.toggle('prat',PRAT_RE.test(u.id));el.hidden=false;const html=`${TOUCH?'<button class="pclose" data-x="1" aria-label="Fechar">✕</button>':''}<span class="who">${esc(p.name)}</span><h3>${P.t}</h3>${inf(P.info.filter(x=>!vg(x)))}<div class="opts">${P.o.map((x,k)=>`<button data-i="${k}" class="${k===u.sel?'sel':''}" ${x.dis?'disabled':''}><span>${x.l}</span>${x.s?`<small>${x.s}</small>`:''}</button>`).join('')}</div>${inf(P.info.filter(vg))}${TOUCH?'':`<small class="khint">${i?'↑ ↓ escolhe · Enter confirma · Shift sai':'W S escolhe · E confirma · Q sai'}</small>`}`;
     if(el._h!==html){el._h=html;el.innerHTML=html}  // só redesenha quando algo muda: assim o clique não se perde
   });
 }
-function choose(i,k){if(NET.role==='guest'){netAct(['c',k]);return}const u=UI.pan[i];if(!u)return;const p=S.players[i],P=panelFor(u.id,p,i),x=P.o[k];if(!x||x.dis)return;x.fn();if((p.busy||S.ev)&&UI.pan[i]===u&&!['cel','mini'].includes(u.id))UI.pan[i]=null;renderPanels();hud(true)}
+function choose(i,k){if(NET.role==='guest'){netAct(['c',k]);return}const u=UI.pan[i];if(!u)return;const p=S.players[i],P=panelFor(u.id,p,i),x=P.o[k];if(!x||x.dis)return;if(u.id==='cel')(UI.celT||(UI.celT=[]))[i]=performance.now();x.fn();if((p.busy||S.ev)&&UI.pan[i]===u&&!['cel','mini'].includes(u.id))UI.pan[i]=null;renderPanels();hud(true)}
 [0,1].forEach(i=>{const el=$('pan'+i);
   // no celular escolhe quando o dedo solta sem ter arrastado (assim dá pra rolar o painel sem escolher sem querer);
   // guarda o número da opção, não o botão, porque o painel pode ser redesenhado no meio do toque
   const pick=(xx,k)=>{if(xx){if(NET.role==='guest')netAct(['k','ShiftRight']);else{UI.pan[i]=null;renderPanels();hud(true)}return}choose(i,k)};
   let pd=null;
   el.addEventListener('pointerdown',e=>{const b=e.target.closest('button[data-i],button[data-x]');if(!b||b.disabled)return;
-    if(!TOUCH){e.preventDefault();return}pd={x:e.clientX,y:e.clientY,xx:b.dataset.x,k:+b.dataset.i}});
-  el.addEventListener('pointerup',e=>{const q=pd;pd=null;if(!q||Math.hypot(e.clientX-q.x,e.clientY-q.y)>12)return;e.preventDefault();pick(q.xx,q.k)});
+    if(!TOUCH){e.preventDefault();return}pd={x:e.clientX,y:e.clientY,xx:b.dataset.x,k:+b.dataset.i,sw:b.closest('.p-lock')?0:b.classList.contains('hbar')?+b.dataset.i:null}});
+  el.addEventListener('pointerup',e=>{const q=pd;pd=null;if(q&&q.sw!=null&&e.clientY-q.y<-24){e.preventDefault();pick(null,q.sw);return}if(!q||Math.hypot(e.clientX-q.x,e.clientY-q.y)>12)return;e.preventDefault();pick(q.xx,q.k)});
   el.addEventListener('pointercancel',()=>{pd=null});
   el.addEventListener('pointerover',e=>{if(!TOUCH)return;const b=e.target.closest('button[data-i]');if(!b||b.disabled||!UI.pan[i]||NET.role==='guest')return;const k=+b.dataset.i;if(UI.pan[i].sel!==k){UI.pan[i].sel=k;el.querySelectorAll('button[data-i]').forEach(x=>x.classList.toggle('sel',+x.dataset.i===k))}})});
 
@@ -3018,6 +3018,7 @@ function keyPress(code){const e={code};
     if(K.c.includes(e.code)){if(u&&u.id==='cel')UI.pan[i]=null;else if(!u)openPanel(i,'cel');renderPanels();return}
     if(u){const P=panelFor(u.id,p,i),n=P.o.length;
       const step=d=>{let k=u.sel;for(let c=0;c<n;c++){k=(k+d+n)%n;if(!P.o[k].dis)break}u.sel=k;renderPanels()};
+      const dir=u.id==='cel'&&u.pg==='home'&&['u','d','l','r'].find(d=>K[d].includes(e.code));if(dir){u.sel=celMove(u.sel,dir);renderPanels();return}
       if(K.u.includes(e.code))step(-1);else if(K.d.includes(e.code))step(1);
       else if(K.a.includes(e.code))choose(i,u.sel);else if(K.b.includes(e.code)){UI.pan[i]=null;renderPanels()}
       return}
@@ -3981,26 +3982,101 @@ function dicaTick(){syncDicas();const el=$('dica');if(S.screen!=='game'||!dicasO
   el.hidden=!h;if(h&&h!==UI.dicaH){UI.dicaH=h;$('dicaT').innerHTML=h}}
 function syncDicas(){const b=$('dicasB'),t=dicasOn()?'Dicas: ligadas':'Dicas: desligadas';if(b&&b.textContent!==t){b.textContent=t;b.setAttribute('aria-pressed',dicasOn())}}
 
-/* celular do jogo: banco, vagas, mensagens, conquistas e adoção */
+/* ===== zFone: o celular do jogo (tela de bloqueio → tela inicial → apps) =====
+   As opções continuam sendo a lista P.o do painel (assim teclado, toque e online usam o mesmo caminho); aqui só se desenha.
+   Páginas em UI.pan[i].pg: 'lock', 'home' ou o nome de um app de CEL_APPS. */
+const CEL_APPS={
+  news:['Notícias','#ff6b6b','#c9304a','<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM18.2 9H20v8a1.8 1.8 0 0 1-1.8 1.8z" fill="#fff"/><path d="M6.5 8h8M6.5 11.5h8M6.5 14.5h5" stroke="#c9304a" stroke-width="1.5"/>'],
+  saude:['Saúde','#ffffff','#e9edf5','<path d="M12 20S3.5 15 3.5 9.2A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 2.2C20.5 15 12 20 12 20z" fill="#f0385a"/><path d="M12 9.5v5M9.5 12h5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>'],
+  ponto:['Ponto','#3a3d4a','#15161c','<circle cx="12" cy="12" r="8.5" fill="#fff"/><path d="M12 7v5l3.5 2" stroke="#e8573f" stroke-width="1.8" fill="none" stroke-linecap="round"/>'],
+  alb:['Fotos','#7fd0ff','#2b7de0','<rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="#fff"/><path d="M5 17l4.5-6 3.5 4 2-2 4 4z" fill="#2b9b6a"/><circle cx="15.5" cy="9" r="1.7" fill="#ffb02e"/>'],
+  med:['Conquistas','#ffd65c','#f09a1a','<path d="M8 3h3l1 4 1-4h3l-2.5 6h-3z" fill="#e8473a"/><circle cx="12" cy="14.5" r="6" fill="#fff"/><path d="M12 11l1.1 2.3 2.5.300-1.8 1.7.500 2.5-2.3-1.2-2.3 1.2.500-2.5-1.8-1.7 2.5-.300z" fill="#f09a1a"/>'],
+  rank:['Ranking','#9a7bff','#5a35c9','<path d="M7 4h10v5a5 5 0 0 1-10 0zM10.8 14h2.4v3h-2.4zM8 17.5h8V20H8z" fill="#fff"/><path d="M7 5.5H4c0 3 1.2 5 3.5 5M17 5.5h3c0 3-1.2 5-3.5 5" stroke="#fff" stroke-width="1.5" fill="none"/>'],
+  neg:['Negócio','#ff9d5c','#e0562a','<path d="M5 11h14v9H5z" fill="#fff"/><path d="M4 4h16l1.5 5a2.4 2.4 0 0 1-4.75 0 2.4 2.4 0 0 1-4.75 0 2.4 2.4 0 0 1-4.75 0A2.4 2.4 0 0 1 2.5 9z" fill="#ffe6d2"/><path d="M13 13.5h4V20h-4zM7 13.5h4v3.5H7z" fill="#e0562a"/>'],
+  festa:['Festa','#ff7ac0','#c22f8d','<ellipse cx="9" cy="9" rx="4.5" ry="5.5" fill="#fff"/><ellipse cx="16" cy="10.5" rx="3.7" ry="4.7" fill="#ffd9ee"/><path d="M9 14.5c0 3 3 3 3 6M16 15.2c0 2.5-4 2.5-4 5.3" stroke="#fff" stroke-width="1.2" fill="none"/>'],
+  pet:['Pet','#c89a6b','#8a5a36','<ellipse cx="12" cy="15.5" rx="4.7" ry="3.9" fill="#fff"/><g fill="#fff"><ellipse cx="6" cy="11" rx="1.8" ry="2.4"/><ellipse cx="9.8" cy="7.2" rx="1.8" ry="2.5"/><ellipse cx="14.2" cy="7.2" rx="1.8" ry="2.5"/><ellipse cx="18" cy="11" rx="1.8" ry="2.4"/></g>'],
+  msg:['Mensagens','#5aa8ff','#1768e5','<path d="M12 4c5 0 9 3.1 9 7s-4 7-9 7c-1 0-2-.100-3-.400L4.5 20l1.2-3.6C4 15.1 3 13.2 3 11c0-3.9 4-7 9-7z" fill="#fff"/><g fill="#1768e5"><circle cx="8" cy="11" r="1.2"/><circle cx="12" cy="11" r="1.2"/><circle cx="16" cy="11" r="1.2"/></g>'],
+  banco:['Banco','#2fc194','#0b6a63','<rect x="3" y="6" width="18" height="12.5" rx="2.5" fill="#fff"/><path d="M3 9h18v2.8H3z" fill="#0b6a63"/><path d="M6 15.5h5" stroke="#0b6a63" stroke-width="1.5"/>'],
+  vagas:['Vagas','#6c7bff','#3440b8','<rect x="3.5" y="8" width="17" height="11" rx="2.2" fill="#fff"/><path d="M9 8V6.2A1.2 1.2 0 0 1 10.2 5h3.6A1.2 1.2 0 0 1 15 6.2V8" stroke="#fff" stroke-width="1.7" fill="none"/><path d="M3.5 12.5h17M12 11.5v2.5" stroke="#3440b8" stroke-width="1.5"/>'],
+  app:['Bicos','#ffb13d','#f0662a','<path d="M12 3a6.5 6.5 0 0 1 6.5 6.5C18.5 14.5 12 21 12 21S5.5 14.5 5.5 9.5A6.5 6.5 0 0 1 12 3z" fill="#fff"/><circle cx="12" cy="9.5" r="2.6" fill="#f0662a"/>']
+};
+const CEL_ORD=Object.keys(CEL_APPS),CEL_DOCK=9;  // os 9 primeiros na grade, os 4 últimos na barra de baixo
+const celIc=k=>{const A=CEL_APPS[k];return `<span class="aic" style="--a:${A[1]};--b:${A[2]}"><svg viewBox="0 0 24 24" aria-hidden="true">${A[3]}</svg></span>`};
+const CEL_CURTO={med:'Medalhas',msg:'Recados'};  // nomes que não cabem embaixo do ícone
+const CEL_MARCA='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7" fill="none" stroke="#fff" stroke-width="3"/><path d="M12 6c0-3 2-4.5 5-4.5C17 4.5 15 6 12 6z" fill="#fff"/></svg>';
+// avisos da tela de bloqueio: só os do dono do aparelho
+function celAvisos(p,i){const L=[],q=S.players[1-i],n=(S.msgN||[0,0])[i],j=JOBS[p.job],h=hourOf(S.t),E=p.entrega;
+  if(n){const m=(S.msgs||[]).filter(m=>m.de!==i).pop();L.push({k:'msg',t:esc(q.name),s:(n>1?`${n} mensagens novas · `:'')+(m?esc(m.txt):'Mensagem nova')})}
+  if(E)L.push({k:'app',t:'Entrega em andamento',s:`${E.f?'Levar até':'Pegar em'} ${esc(E.f?E.d.n:E.c.n)} · até ${hm(E.ate)}`});
+  if(j&&!p.turno&&!p.busy&&h>=j.ini-1&&h<j.ini+1)L.push({k:'ponto',t:h<j.ini?'Seu turno já vai começar':'Seu turno já começou',s:`${j.nome} · ${j.ini}h às ${j.fim}h`});
+  if(p.doente>S.t)L.push({k:'saude',t:p.alergia?'Você está com alergia':'Você está doente',s:'Veja como melhorar'});
+  if(S.rent.due-S.t<1440)L.push({k:'banco',t:'Aluguel vencendo',s:`${money(S.rent.val)} · paguem no Quadro de contas de casa`});
+  if(ehAniv(i))L.push({k:'festa',t:'Feliz aniversário!',s:'Hoje é o seu dia. Que tal uma festa?'});
+  if(ehAniv(1-i))L.push({k:'festa',t:`Aniversário de ${esc(q.name)}`,s:'É hoje! Que tal uma festa?'});
+  const nv=S.viva?.nv?.[i];if(nv&&S.viva.news[0])L.push({k:'news',t:nv>1?`${nv} notícias do bairro`:'Notícia do bairro',s:esc(S.viva.news[0].t)});
+  return L}
+const celBadge=(p,i,k)=>k==='msg'?(S.msgN||[0,0])[i]||0:k==='news'?S.viva?.nv?.[i]||0:k==='app'?(p.entrega?1:0):k==='saude'?(p.doente>S.t?1:0):0;
+// na tela inicial as setas andam em grade: ícones (4 por linha), barra de baixo e, por último, guardar o celular
+function celMove(s,d){const L=[];for(let a=0;a<CEL_DOCK;a+=4)L.push([a,Math.min(CEL_DOCK,a+4)-1]);L.push([CEL_DOCK,CEL_ORD.length-1],[CEL_ORD.length,CEL_ORD.length]);
+  if(d==='l'||d==='r')return clamp(s+(d==='r'?1:-1),0,CEL_ORD.length);
+  const r=L.findIndex(([a,b])=>s>=a&&s<=b),t=(r+(d==='d'?1:-1)+L.length)%L.length,c=s-L[r][0];return Math.min(L[t][1],L[t][0]+c)}
+const celTipo=pg=>pg==='lock'||pg==='home'?pg:'app';
+function celHtml(p,i,u,P){const pg=u.pg,s=k=>k===u.sel?' sel':'';
+  if(pg==='lock')return `<button class="lkbg" data-i="0" aria-label="Desbloquear o celular"></button><div class="lkd">${dataTxt(S.t)}</div><div class="lkc">${hm(S.t)}</div><div class="lkn">${P.o.slice(1).map((x,k)=>`<button class="ntf${s(k+1)}" data-i="${k+1}" data-app="${x.k}">${celIc(x.k)}<b>${x.l}</b><small>${x.s}</small></button>`).join('')}</div>
+    <div class="lkm">${CEL_MARCA}zFone</div><div class="lkh${s(0)}">${TOUCH?'Deslize pra cima ou toque':`${KEYS[i].ka} desbloqueia`}</div>`;
+  if(pg==='home'){const ic=(x,k)=>`<button class="app${s(k)}" data-i="${k}" data-app="${x.k}" title="${x.s}" aria-label="${x.l}">${celIc(x.k)}<em>${CEL_CURTO[x.k]||x.l}</em>${x.n?`<u>${x.n}</u>`:''}</button>`;
+    return P.info.join('')+`<div class="apps">${P.o.slice(0,CEL_DOCK).map(ic).join('')}</div><div class="dock">${P.o.slice(CEL_DOCK,CEL_ORD.length).map((x,k)=>ic(x,k+CEL_DOCK)).join('')}</div>`}
+  const ops=P.o.map((x,k)=>k?`<button data-i="${k}" class="${s(k).trim()}" ${x.dis?'disabled':''}><span>${x.l}</span>${x.s?`<small>${x.s}</small>`:''}</button>`:'').join('');
+  return `<div class="inav"><button data-i="0" class="${s(0).trim()}">‹ Início</button></div><div class="apt">${celIc(pg)}${CEL_APPS[pg][0]}</div>${P.info.map(x=>x.startsWith('<div')?x:`<p>${x}</p>`).join('')}${ops?`<div class="ls${pg==='msg'?' pil':''}">${ops}</div>`:''}`}
+function celCorpo(){document.body.classList.toggle('celon',[0,1].some(k=>$('pan'+k)._cel&&!$('pan'+k)._fim))}
+function celTira(el){clearTimeout(el._fim);el._fim=0;el._cel=null;el._h='';el.className='panel';el.innerHTML='';el.hidden=true;celCorpo()}
+// desenha o aparelho; devolve true quando o painel é o celular (ou ele ainda está descendo)
+function celPaint(i,el,u){const vis=S.screen==='game'&&!S.ev&&meu(i);
+  if(!(vis&&u&&u.id==='cel')){if(!el._cel)return false;
+    if(vis&&!u){if(!el._fim){el.classList.add('fecha');el._fim=setTimeout(()=>celTira(el),230);celCorpo()}return true}
+    celTira(el);return false}
+  const p=S.players[i],P=panelFor('cel',p,i),pg=u.pg,tp=celTipo(pg);u.sel=Math.min(u.sel,P.o.length-1);
+  if(el._fim){clearTimeout(el._fim);el._fim=0;el.classList.remove('fecha');celCorpo()}
+  if(!el._cel){el._cel={};el._h='';el.className='panel cel';el.hidden=false;
+    el.innerHTML=`<button class="pclose" data-x="1" aria-label="Guardar o celular">✕</button><div class="iph"><div class="itl"><div class="isb"></div><div class="itela"></div><button class="hbar"></button></div></div>${TOUCH?'':`<small class="khint">${i?'Setas · Enter abre · Shift guarda':'WASD · E abre · Q guarda'}</small>`}`;celCorpo()}
+  const C=el._cel,q=s=>el.querySelector(s),itl=q('.itl'),tela=q('.itela:not(.fant)'),h=hourOf(S.t),muda=C.pg!==pg,velho=C.pg,html=celHtml(p,i,u,P);
+  let fant=null;const mira=(b,...els)=>{if(!b)return;const a=b.getBoundingClientRect(),c=itl.getBoundingClientRect();if(!c.width)return;
+    els.forEach(e=>{e.style.setProperty('--ox',(a.left+a.width/2-c.left)/c.width*100+'%');e.style.setProperty('--oy',(a.top+a.height/2-c.top)/c.height*100+'%')})};
+  if(muda){itl.querySelectorAll('.fant').forEach(x=>x.remove());
+    if(velho){const y=tela.scrollTop;fant=tela.cloneNode(true);fant.classList.remove('abre','volta','desb');fant.classList.add('fant',tp==='app'?'fica':velho==='lock'?'solta':'some');fant.setAttribute('aria-hidden','true');itl.appendChild(fant);fant.scrollTop=y;setTimeout(()=>fant.remove(),340);
+      if(tp==='app')mira(tela.querySelector(`[data-app="${pg}"]`),tela);fxTone(tp==='app'?620:520,tp==='app'?860:420,.07,.03)}
+    tela.className=`itela p-${tp}${velho?' '+(tp==='app'?'abre':velho==='lock'?'desb':'volta'):''}`;C.pg=pg;C.h=''}
+  if(C.h!==html){C.h=html;tela.innerHTML=html}
+  if(muda){tela.scrollTop=0;if(fant&&tp==='home'&&velho!=='lock')mira(tela.querySelector(`[data-app="${velho}"] .aic`),fant)}
+  const bat=Math.round(h<7?100:100-(h-7)*4.6),sb=`<span>${tp==='lock'?'zFone':hm(S.t)}</span><span><svg viewBox="0 0 17 11"><g fill="currentColor"><rect y="7" width="3" height="4" rx="1"/><rect x="4.6" y="5" width="3" height="6" rx="1"/><rect x="9.2" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.8" width="3" height="11" rx="1"/></g></svg><svg viewBox="0 0 25 11"><rect x=".5" y=".5" width="21" height="10" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="${(18*bat/100).toFixed(1)}" height="7" rx="1.7" fill="${bat<=25?'#ff453a':'currentColor'}"/><path d="M23 3.5v4c1.3-.500 1.3-3.5 0-4z" fill="currentColor"/></svg></span>`;
+  if(C.sb!==sb){C.sb=sb;q('.isb').innerHTML=sb}
+  q('.isb').classList.toggle('esc',tp==='app');itl.classList.toggle('noite',h<5.5||h>=19);itl.classList.toggle('tarde',(h>=5.5&&h<7)||(h>=17&&h<19));
+  // a barrinha de baixo: na tela inicial guarda o celular; no resto, desbloqueia ou volta pro início
+  const hb=q('.hbar'),alvo=tp==='home'?P.o.length-1:0;hb.dataset.i=alvo;hb.classList.toggle('esc',tp==='app');hb.classList.toggle('sel',tp==='home'&&u.sel===alvo);hb.setAttribute('aria-label',tp==='home'?'Guardar o celular':tp==='app'?'Voltar pro início':'Desbloquear');
+  if(!TOUCH&&(muda||C.sel!==u.sel)){C.sel=u.sel;if(tp==='app'){if(!u.sel)tela.scrollTop=0;else{const b=tela.querySelector('.ls .sel');if(b){const a=b.getBoundingClientRect(),c=tela.getBoundingClientRect();if(a.bottom>c.bottom-28)tela.scrollTop+=a.bottom-c.bottom+28;else if(a.top<c.top+72)tela.scrollTop-=c.top+72-a.top}}}
+    else if(tp==='lock')tela.querySelector('.ntf.sel')?.scrollIntoView({block:'nearest'})}
+  return true}
+// app só de leitura (vagas, notícias...): no teclado, cima e baixo rolam a página
+addEventListener('keydown',e=>{if(S.screen!=='game'||S.ev)return;const c=netMap(e.code);[0,1].forEach(i=>{const u=UI.pan[i],el=$('pan'+i);if(!u||u.id!=='cel'||!el._cel||!meu(i)||celTipo(u.pg)!=='app')return;
+  const d=KEYS[i].d.includes(c)?1:KEYS[i].u.includes(c)?-1:0,t=el.querySelector('.itela:not(.fant)');if(d&&t&&!t.querySelector('.ls button:not(:disabled)'))t.scrollTop+=d*90})});
+
+/* conteúdo dos apps do celular do jogo */
 const MSGS={casal:['Tô indo pra casa 🏠','Compra comida no mercado? 🛒','Paga o aluguel hoje! 💸','Tô no trabalho, depois te ligo 💼','Saudade de você ❤️','Bora jantar juntos? 🍝'],
   amigos:['Tô indo pra casa 🏠','Compra comida no mercado? 🛒','Paga o aluguel hoje! 💸','Tô no trabalho, depois falo 💼','Bora uma resenha no sofá? 🎮','Valeu, parceiro! 🤝']};
-function celPanel(p,i,o,info){const u=UI.pan[i],pg=u.pg||'home',q=S.players[1-i],nq=esc(q.name),go=k=>()=>{u.pg=k;u.sel=0;if(k==='msg')S.msgN[i]=0};
+function celPanel(p,i,o,info){const u=UI.pan[i],pg=u.pg||(u.pg='lock'),q=S.players[1-i],nq=esc(q.name),go=k=>()=>{u.sel=k==='home'?Math.max(0,CEL_ORD.indexOf(u.pg)):0;u.pg=k;if(k==='msg')S.msgN[i]=0};
   const back=()=>o.push({l:'← Voltar',s:'',fn:go('home')});
-  if(pg==='home'){const n=(S.msgN||[0,0])[i];
-    info.push(`<span class="cel-top">${ceu(hourOf(S.t))} ${clock(S.t)} · ${dataTxt(S.t)} · saldo <b>${money(S.money)}</b></span>`);
-    {const ev=[];if(natalTempo(S.t))ev.push('🎄 tempo de Natal');if(ehAniv(i))ev.push('🎂 hoje é seu aniversário');if(ehAniv(1-i))ev.push(`🎂 hoje é aniversário de ${nq}`);ev.push(`🍉 feira: ${proxFeira()}`);
-     if(diaSem(S.t)===0||diaSem(S.t)===6)ev.push('⚽ pelada no campinho hoje');info.push(`<small>${ev.join(' · ')}</small>`)}
-    o.push({l:'🏦 Banco',s:'saldo, extrato e o que entrou e saiu hoje',fn:go('banco')},{l:'💼 Vagas',s:'todas as vagas da cidade e o que cada uma pede',fn:go('vagas')},
-      {l:`💬 Mensagens${n?` (${n} nova${n>1?'s':''})`:''}`,s:`mandar recado pro(a) ${nq}`,fn:go('msg')},{l:'🏅 Conquistas',s:`${Object.keys(S.medals||{}).length} de ${MEDALS.length} medalhas`,fn:go('med')},{l:'📷 Álbum',s:'fotos da casa a cada fase de vida',fn:go('alb')},
-      {l:`📰 Notícias do bairro${S.viva?.nv?.[i]?` (${S.viva.nv[i]} nova${S.viva.nv[i]>1?'s':''})`:''}`,s:'o que abriu, fechou e quem se mudou',fn:go('news')},
-      {l:'⏱️ Ponto',s:'horas trabalhadas, atrasos e descontos',fn:go('ponto')},{l:`🛵 Bicos por app${p.entrega?' (entrega em andamento)':''}`,s:'entregas a pé ou de bicicleta nas folgas',fn:go('app')},
-      {l:S.neg?'🍔 Lanchonete da Dupla':'🍔 Negócio próprio',s:S.neg?`${S.neg.func} funcionário(s) · lucro de ontem ${S.neg.ontem?money(S.neg.ontem.l):'—'}`:'abrir uma lanchonete depois de ser gerente na Keko',fn:go('neg')},
-      {l:`🩺 Saúde${p.doente>S.t?' (doente)':''}`,s:`risco de ficar doente: ${Math.round(p.risco||0)}%`,fn:go('saude')},{l:'🎉 Festa em casa',s:'chamar os vizinhos e os amigos',fn:go('festa')},
-      {l:'🏆 Ranking online',s:'quem chegou mais rápido ao Luxo',fn:go('rank')},
-      {l:S.pet?`🐾 ${esc(S.pet.nome)}`:'🐾 Adotar um pet',s:S.pet?'como está o pet':'cachorro ou gato do abrigo',fn:go('pet')});
-    return '📱 Celular'}
+  if(pg==='lock'){o.push({l:'Desbloquear',s:'',fn:go('home')});celAvisos(p,i).forEach(a=>o.push({k:a.k,l:a.t,s:a.s,fn:go(a.k)}));return 'Celular'}
+  if(pg==='home'){
+    const ev=[];if(natalTempo(S.t))ev.push('🎄 tempo de Natal');if(ehAniv(i))ev.push('🎂 hoje é seu aniversário');if(ehAniv(1-i))ev.push(`🎂 hoje é aniversário de ${nq}`);ev.push(`🍉 feira: ${proxFeira()}`);
+    if(diaSem(S.t)===0||diaSem(S.t)===6)ev.push('⚽ pelada no campinho hoje');
+    const r=S.diaRes||{g:0,s:0};
+    info.push(`<div class="wds"><div class="wd"><b>${ceu(hourOf(S.t))} ${dataTxt(S.t)}</b><small>${ev.join(' · ')}</small></div><div class="wd sal"><small>Saldo da casa</small><b>${money(S.money)}</b><small>hoje +${money(r.g)} · −${money(r.s)}</small></div></div>`);
+    const s={banco:'saldo, extrato, poupança e empréstimo',vagas:'todas as vagas da cidade e o que cada uma pede',msg:`mandar recado pro(a) ${nq}`,med:`${Object.keys(S.medals||{}).length} de ${MEDALS.length} medalhas`,alb:'fotos da casa a cada fase de vida',news:'o que abriu, fechou e quem se mudou',
+      ponto:'horas trabalhadas, atrasos e descontos',app:'entregas a pé ou de bicicleta nas folgas',neg:S.neg?'Lanchonete da Dupla':'abrir uma lanchonete depois de ser gerente na Keko',saude:`risco de ficar doente: ${Math.round(p.risco||0)}%`,festa:'chamar os vizinhos e os amigos',rank:'quem chegou mais rápido ao Luxo',pet:S.pet?'como está o pet':'cachorro ou gato do abrigo'};
+    CEL_ORD.forEach(k=>o.push({k,l:CEL_APPS[k][0],s:s[k],n:celBadge(p,i,k),fn:go(k)}));
+    return 'Celular'}
   if(pg==='banco'){back();const r=S.diaRes||{g:0,s:0};
-    info.push(`Saldo da casa: <b>${money(S.money)}</b>`,`Hoje: entrou <b class="ok">+${money(r.g)}</b> · saiu <b class="no">−${money(r.s)}</b>`);
+    info.push(`<div class="hero"><small>Saldo da casa</small><b>${money(S.money)}</b><small>Hoje entrou +${money(r.g)} · saiu −${money(r.s)}</small></div>`);
     info.push('<div class="extr">'+((S.extrato||[]).slice(0,8).map(([t,d,w])=>`<div><span>${clock(t).replace('Dia ','D')}</span><b class="${d>0?'ok':'no'}">${d>0?'+':'−'}${money(Math.abs(d))}</b><small>${esc(w)}</small></div>`).join('')||'<small>Nada ainda.</small>')+'</div>');
     bancoOps(p,i,o,info);
     return '🏦 Banco'}
@@ -4011,7 +4087,7 @@ function celPanel(p,i,o,info){const u=UI.pan[i],pg=u.pg||'home',q=S.players[1-i]
       return `<div><span>${esc(PLACES[j.local].n)}</span><b>${j.nome}</b><small>${payTxt(j)} · ${j.ini}h às ${j.fim}h · ${dono>=0?`<span class="ok">emprego de ${esc(S.players[dono].name)}</span>`:falta.length?`<span class="no">falta: ${falta.join(', ')}</span>`:'<span class="ok">✓ você pode pegar</span>'}</small></div>`}).join('')+'</div>',
       'Pra pegar a vaga, entregue o currículo no lugar.');
     return '💼 Vagas'}
-  if(pg==='msg'){back();
+  if(pg==='msg'){back();S.msgN[i]=0;info.push(`<div class="ctt">${avatar(q.look)}${nq}</div>`);
     const ms=(S.msgs||[]).slice(-6);info.push('<div class="chat">'+(ms.map(m=>`<p class="${m.de===i?'eu':'ele'}"><b>${esc(S.players[m.de].name)}</b> ${esc(m.txt)}<small>${clock(m.t).split(', ')[1]}</small></p>`).join('')||'<small>Nenhuma mensagem ainda.</small>')+'</div>');
     (MSGS[S.mode]||MSGS.casal).forEach(txt=>o.push({l:txt,s:`mandar pro(a) ${nq}`,fn:()=>{S.msgs.push({de:i,txt,t:Math.round(S.t)});if(S.msgs.length>30)S.msgs.shift();S.msgN[1-i]=(S.msgN[1-i]||0)+1;
       toast(`📱 <b>${esc(p.name)}</b>: ${esc(txt)}`,1-i);toast(`📱 Mensagem enviada pro(a) ${nq}.`,i)}}));
