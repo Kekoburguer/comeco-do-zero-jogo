@@ -5,6 +5,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const RITMO={
   minutosPorSegundo:2.4,  // minutos do relógio do jogo a cada segundo real, na velocidade 1x. 2.4 = metade da velocidade de antes (1 hora do jogo ≈ 25 s reais; era 4.8 ≈ 12 s)
   diaRapido:1.923,      // o relógio anda 1.923x mais rápido (1 hora ≈ 13 s reais, de dia e de noite; conta: 25 ÷ segundos desejados). Só o relógio: fome, sede, energia, sono, banho, faxina e entregas duram o mesmo tempo real de antes
+  cozinhaRapido:5,      // com alguém no turno da cozinha da Keko: 1 hora do jogo = 20 s reais (conta: 100 ÷ segundos desejados). Só o relógio: fome, sede e pedidos seguem no mesmo tempo real
   noiteLenta:.6,        // das 20h às 6h, fome, sono e atividades seguem nesse ritmo (0.6 = 40% mais devagar). O relógio não: ele anda igual ao do dia
   sonoRapido:3,         // quando TODOS estão dormindo, o relógio anda 3x mais rápido (a noite de sono passa logo)
   fomePorHora:1.2,      // quanto a fome cai por hora do jogo (100 → 0 em ~83 h do jogo ≈ 17 min reais; antes 1.8 ≈ 9 min)
@@ -172,10 +173,10 @@ const UI={pan:[null,null],toasts:[],keys:new Set(),hudT:0,npc:[null,null]};
 const CUT={t:0,line:0,lt:0,leave:0,shown:'',skip:[0,0]};
 
 const hourOf=t=>(t%1440)/60, dayOf=t=>Math.floor(t/1440)+1;
-// ritmo do relógio agora: cozinha 4x mais devagar; todos dormindo, mais rápido; no resto, igual de dia e de noite
+// ritmo do relógio agora: no turno da cozinha, 1 hora = 20 s; todos dormindo, mais rápido; no resto, igual de dia e de noite
 const clockK=()=>clockB()*diaK();
-// ninguém na cozinha e sem todos dormindo: relógio mais rápido (o resto do jogo segue o ritmo de clockB)
-function diaK(){const ps=S.players||[];if(ps.some(p=>p.turno?.in)||(ps.length&&ps.every(p=>p.busy?.k==='sono')))return 1;
+// quanto o relógio anda a mais que o resto do jogo (que segue o ritmo de clockB)
+function diaK(){const ps=S.players||[];if(ps.some(p=>p.turno?.in))return RITMO.cozinhaRapido;if(ps.length&&ps.every(p=>p.busy?.k==='sono'))return 1;
   const h=hourOf(S.t);return h>=6&&h<20?RITMO.diaRapido:RITMO.diaRapido/RITMO.noiteLenta}
 function clockB(){const ps=S.players||[];if(ps.some(p=>p.turno?.in))return .25;
   if(ps.length&&ps.every(p=>p.busy?.k==='sono'))return RITMO.sonoRapido;
@@ -2985,7 +2986,8 @@ function nearSpot(p){let best=null,bd=32;for(const s of SPOTS){if(s.kit&&p.turno
 const DOOR=[200,242,50,8],SOLID_C=[...SOLID,DOOR];
 const hitR=(x,y,r,[a,b,w,h])=>{const cx=Math.max(a,Math.min(x,a+w)),cy=Math.max(b,Math.min(y,b+h));return (x-cx)**2+(y-cy)**2<r*r};
 function collide(x,y,r,p){if(x<XMIN+r||y<r||x>W-r||y>H-r)return true;
-  if(p&&p.turno?.k!=='b'&&p.y>KEKO_GATE[1]+KEKO_GATE[3]-2&&hitR(x,y,r,KEKO_GATE))return true;if(p&&p.turno?.k!=='p'&&p.y<PIZZ_GATE[1]+2&&hitR(x,y,r,PIZZ_GATE))return true;for(const q of (S.porta&&!S.porta.aberta?SOLID_C:SOLID))if(hitR(x,y,r,q))return true;
+  // portinhas das cozinhas: fora do turno ninguém entra, mas quem está lá dentro (ou em cima dela) sempre consegue sair
+  if(p&&p.turno?.k!=='b'&&y<p.y&&p.y>KEKO_GATE[1]+KEKO_GATE[3]-2&&hitR(x,y,r,KEKO_GATE))return true;if(p&&p.turno?.k!=='p'&&y>p.y&&p.y<PIZZ_GATE[1]+2&&hitR(x,y,r,PIZZ_GATE))return true;for(const q of (S.porta&&!S.porta.aberta?SOLID_C:SOLID))if(hitR(x,y,r,q))return true;
   // lojas: paredes com porta; fora do horário a porta fica trancada pra quem está do lado de fora
   for(const l of LOJAS){const [a,b,w,h]=l.r;if(x<a-r||x>a+w+r||y<b-r||y>b+h+r)continue;
     const L=!l.on()?[l.r]:(lojaAberta(l)||(x>a&&x<a+w&&y>b&&y<b+h))?l.walls:l.wallsD;for(const q of L)if(hitR(x,y,r,q))return true}
@@ -3082,8 +3084,8 @@ function update(dt){
       if(inside)p.turno.in=true;
       if(p.busy)endShift(p,i,'precisou sair do turno');
       else if(hourOf(S.t)>=j.fim||hourOf(S.t)<j.ini-1)endShift(p,i,'terminou o turno');
-      else if(p.turno.in&&!inside){if(p.turno.fora==null){p.turno.fora=S.t;toast(`${esc(p.name)} saiu da cozinha: volte em até 5 minutos (do relógio do jogo) ou o turno acaba.`,i,true)}
-        else if(S.t-p.turno.fora>5)endShift(p,i,'ficou fora da cozinha e encerrou o turno')}
+      else if(p.turno.in&&!inside){if(p.turno.fora==null){p.turno.fora=S.t;toast(`${esc(p.name)} saiu da cozinha: volte em até 25 minutos (do relógio do jogo) ou o turno acaba.`,i,true)}
+        else if(S.t-p.turno.fora>25)endShift(p,i,'ficou fora da cozinha e encerrou o turno')}
       else if(inside)p.turno.fora=null}
     treTick(p,i,dt);
     const dorme=p.busy?.k==='sono',trab=p.busy?.k==='work'||p.turno?.in,k=(trab?1.25:dorme?.5:1)*(p.doente>S.t?2.2:1)*(p.stress>S.t?1.5:1);
